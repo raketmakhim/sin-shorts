@@ -17,6 +17,9 @@ public final class DiagnosticLog {
     /** Último intento fallido del botón «Abrir Siguiendo». */
     public static final String FOLLOWING_DEBUG = "Sin Shorts · fallo al abrir Siguiendo";
 
+    /** Recent reasons why the Instagram home feed was left uncovered. */
+    public static final String COVER_DEBUG = "Sin Shorts · home not covered";
+
     public static final class Entry {
         public final String pkg, text;
         public final long time;

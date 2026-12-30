@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import io.github.sinshorts.R;
+import io.github.sinshorts.blocker.ScreenDiagnostics;
 import io.github.sinshorts.core.Rules;
 import io.github.sinshorts.core.SharedVideoPass;
 import io.github.sinshorts.overlay.FeedCover;
@@ -77,6 +78,7 @@ public final class InstagramScreen implements FeedCover.Actions {
 
     private long igEnteredAt;
     private int settleRuns;
+    private String lastSkipReason = "";
 
     // --- Cover
     private long feedCoverPausedUntil;
@@ -263,6 +265,15 @@ public final class InstagramScreen implements FeedCover.Actions {
             return true;
         }
 
+        boolean goingHome = clicked.endsWith(":id/feed_tab") && feedCover.mode() != FeedCover.HOME_FEED;
+
+        if (goingHome) {
+            feedCover.hide();
+            feedCoverPausedUntil = 0;
+            fastScans();
+            return true;
+        }
+
         if (feedCover.mode() == FeedCover.NONE) {
             return false;
         }
@@ -315,11 +326,13 @@ public final class InstagramScreen implements FeedCover.Actions {
         if (SystemClock.uptimeMillis() < feedCoverPausedUntil) {
             // If your finger is on profile/messages, keep that zone until you lift it
             feedCover.hideKeepingHotspots();
+            noteSkipped("paused after a touch");
             return;
         }
         // With the logo menu (Following / Favorites) open, don't cover it
         if (coverHomeFeed && homeFeed.isMenuOpen()) {
             feedCover.hide();
+            noteSkipped("logo menu seen as open");
             return;
         }
         Rect win = new Rect();
@@ -328,6 +341,7 @@ public final class InstagramScreen implements FeedCover.Actions {
         // Story viewer open: never cover it
         if (storyViewerOpen()) {
             feedCover.hide();
+            noteSkipped("story viewer seen");
             return;
         }
         // With the home cover up, if the tab bar disappears then something is
@@ -339,6 +353,7 @@ public final class InstagramScreen implements FeedCover.Actions {
 
         if (tabBarDisappeared) {
             feedCover.hide();
+            noteSkipped("tab bar disappeared");
             return;
         }
 
@@ -346,6 +361,7 @@ public final class InstagramScreen implements FeedCover.Actions {
         if (visible(root, "action_bar_button_back") != null) {
             feedCover.hide();
             softHideSince = 0;
+            noteSkipped("Back button seen");
             return;
         }
         AccessibilityNodeInfo tabBar = visible(root, "tab_bar");
@@ -354,6 +370,11 @@ public final class InstagramScreen implements FeedCover.Actions {
         boolean onHomeTab = coverHomeFeed && selected(root, "feed_tab");
         if (onHomeTab && homeFeed.cover(root, win, bottom)) {
             return;
+        }
+        if (onHomeTab) {
+            noteSkipped("on the Home tab, but no header, stories or post found");
+        } else if (visible(root, "row_feed_profile_header") != null) {
+            noteSkipped("posts on screen, but the Home tab is not seen as selected");
         }
 
         boolean onExploreTab = coverExplore && selected(root, "search_tab");
@@ -376,6 +397,7 @@ public final class InstagramScreen implements FeedCover.Actions {
 
         if (inAnotherApp || onHomeScreen) {
             feedCover.hide();
+            noteSkipped("thinks you left Instagram: app=" + host.currentApp() + " homeScreen=" + onHomeScreen);
             return false;
         }
         // You have just returned to Instagram: don't cover over its zoom animation
@@ -383,11 +405,22 @@ public final class InstagramScreen implements FeedCover.Actions {
         if (feedCover.mode() == FeedCover.NONE && sinceEnter < ENTER_ANIMATION) {
             handler.removeCallbacks(settleTask);
             handler.postDelayed(settleTask, ENTER_ANIMATION - sinceEnter + ENTER_ANIMATION_MARGIN);
+            noteSkipped("waiting for Instagram's opening animation");
             return false;
         }
         softHideSince = 0;
+        lastSkipReason = "";
         feedCover.show(mode, r);
         return true;
+    }
+
+    /** For the diagnostics log: why the home feed was left uncovered. Repeats are not noted again. */
+    private void noteSkipped(String reason) {
+        if (!coverHomeFeed || reason.equals(lastSkipReason)) {
+            return;
+        }
+        lastSkipReason = reason;
+        ScreenDiagnostics.saveCoverSkipped(service, reason);
     }
 
     /**

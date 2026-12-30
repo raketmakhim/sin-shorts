@@ -2,6 +2,7 @@ package io.github.sinshorts.blocker;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -27,6 +28,7 @@ public final class ScreenDiagnostics {
 
     private static final int MAX_LABEL_LENGTH = 40;  // characters of a tab's name kept
     private static final int MAX_NODES = 2500;
+    private static final int MAX_COVER_NOTES = 20;
     private static final long CAPTURE_INTERVAL = 1000;  // ms at least between two captures
     private static final String TIME_FORMAT = "HH:mm:ss";
 
@@ -140,6 +142,24 @@ public final class ScreenDiagnostics {
         context.getSharedPreferences(DiagnosticLog.PREFS, Context.MODE_PRIVATE).edit()
                 .putString(DiagnosticLog.FOLLOWING_DEBUG, time + "\n" + details)
                 .putLong(DiagnosticLog.FOLLOWING_DEBUG + DiagnosticLog.TIME_SUFFIX, System.currentTimeMillis())
+                .apply();
+    }
+
+    /** Adds why the home feed wasn't covered to the last few reasons, newest first. */
+    public static void saveCoverSkipped(Context context, String reason) {
+        SharedPreferences log = context.getSharedPreferences(DiagnosticLog.PREFS, Context.MODE_PRIVATE);
+        String time = new SimpleDateFormat(TIME_FORMAT, Locale.ROOT).format(new Date());
+        String[] older = log.getString(DiagnosticLog.COVER_DEBUG, "").split("\n");
+
+        StringBuilder notes = new StringBuilder();
+        notes.append(time).append("  ").append(reason).append('\n');
+
+        for (int i = 0; i < older.length && i < MAX_COVER_NOTES - 1; i++) {
+            notes.append(older[i]).append('\n');
+        }
+        log.edit()
+                .putString(DiagnosticLog.COVER_DEBUG, notes.toString())
+                .putLong(DiagnosticLog.COVER_DEBUG + DiagnosticLog.TIME_SUFFIX, System.currentTimeMillis())
                 .apply();
     }
 
