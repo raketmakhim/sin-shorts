@@ -103,13 +103,13 @@ public final class Rules {
                     "Covers the home feed, which mixes in endless suggestions, and takes you to “Following”. Stories and messages stay at the top.",
                     "Instagram: solo publicaciones de seguidos",
                     "Tapa el feed de inicio, que mezcla sugerencias sin fin, y te lleva a «Siguiendo». Historias y mensajes siguen arriba."),
-                    true),
+                    false),
             new Category(Rules.KEY_IG_EXPLORE, tx(
                     "Instagram: cover Explore",
                     "Covers the Explore grid. Searching for people keeps working.",
                     "Instagram: tapar Explorar",
                     "Tapa la cuadrícula de Explorar. Buscar personas sigue funcionando."),
-                    true),
+                    false),
             new Category("cat_facebook", tx(
                     "Facebook Reels (experimental)",
                     "Facebook’s Reels tab. If it stops working, use diagnostic mode.",
