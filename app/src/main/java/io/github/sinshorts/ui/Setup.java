@@ -1,5 +1,6 @@
-package io.github.sinshorts;
+package io.github.sinshorts.ui;
 
+import io.github.sinshorts.BlockerService;
 import android.app.Activity;
 import android.app.AppOpsManager;
 import android.content.ActivityNotFoundException;

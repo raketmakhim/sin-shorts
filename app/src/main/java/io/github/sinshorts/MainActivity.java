@@ -1,5 +1,13 @@
 package io.github.sinshorts;
 
+import io.github.sinshorts.core.Diagnostics;
+import io.github.sinshorts.core.L;
+import io.github.sinshorts.core.Pause;
+import io.github.sinshorts.core.Rules;
+import io.github.sinshorts.ui.OnboardingActivity;
+import io.github.sinshorts.ui.PauseActivity;
+import io.github.sinshorts.ui.Setup;
+import io.github.sinshorts.ui.Ui;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;

@@ -1,4 +1,4 @@
-package io.github.sinshorts;
+package io.github.sinshorts.core;
 
 import android.content.Context;
 import android.content.SharedPreferences;

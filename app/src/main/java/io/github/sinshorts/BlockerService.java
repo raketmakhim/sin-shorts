@@ -1,5 +1,15 @@
 package io.github.sinshorts;
 
+import io.github.sinshorts.core.BlockPolicy;
+import io.github.sinshorts.core.Diagnostics;
+import io.github.sinshorts.core.L;
+import io.github.sinshorts.core.Pause;
+import io.github.sinshorts.core.Rules;
+import io.github.sinshorts.core.SharedPass;
+import io.github.sinshorts.overlay.Curtain;
+import io.github.sinshorts.overlay.Notice;
+import io.github.sinshorts.overlay.Roast;
+import io.github.sinshorts.overlay.TabCover;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -35,9 +45,6 @@ public class BlockerService extends AccessibilityService
 
     private static final long SCAN_DELAY_STATE = 120;    // ms tras cambiar de pantalla
     private static final long SCAN_DELAY_CONTENT = 300;  // ms de margen mientras hay cambios
-    private static final long ACTION_COOLDOWN = 700;     // ms mínimos entre dos "Atrás"
-    private static final long RETRY_WINDOW = 4000;       // ventana para contar reintentos
-    private static final int BACKS_BEFORE_HOME = 3;
     private static final long DIAG_INTERVAL = 1000;
     private static final int DIAG_MAX_NODES = 2500;
 
@@ -65,22 +72,19 @@ public class BlockerService extends AccessibilityService
     private SharedPreferences prefs;
     private Curtain curtain;
     private Notice notice;
+    private Roast roast;
+    private TabCover tabCover;
 
     private volatile List<Rules.Rule> rules;
     private volatile Set<String> watched = new HashSet<String>();
-    private volatile boolean enabled, toast, diag, igFollowing, igExplore, allowShared;
+    private volatile boolean enabled, toast, diag, igFollowing, igExplore, allowShared, hideReelsTab;
     private volatile long pausedUntil;      // pausa temporal (hora del reloj, ms)
 
     // --- Vídeos que te mandan: se permite ese, y solo ese
-    private static final long SHARED_ENTRY_WINDOW = 4000; // abrir desde otra app: hasta 4 s
-    private static final long SHARED_GRACE = 1200;        // primeros ms: los desplazamientos no cuentan
     private String prevFgPkg = "";
     private long fgEnteredAt;
     private boolean igLastScreenWasChat;
-    private String passPkg;
-    private String passUrl;
-    private long passGrantedAt;
-    private boolean passRevoked;
+    private final SharedPass pass = new SharedPass();
 
     /** Fin de la pausa: el bloqueo vuelve solo. */
     private final Runnable pauseOver = new Runnable() {
@@ -94,8 +98,7 @@ public class BlockerService extends AccessibilityService
     };
 
     private boolean scanPending;
-    private long lastAction, retryStart;
-    private int retries;
+    private final BlockPolicy policy = new BlockPolicy();
     private long curtainPausedUntil;
 
 
@@ -107,26 +110,10 @@ public class BlockerService extends AccessibilityService
     private static final long ENTER_ANIMATION = 330;
     private long igEnteredAt;
     private String foregroundPkg = "";
-    private long lastAnchorFix;
     private int anchorSteps;
     private long overlaysFrozenUntil;
-    private int trayMarkX = Integer.MIN_VALUE; // posición de la primera historia al tocar la fila
-    private int restHeaderTop = -1;          // posición de la cabecera con el feed arriba del todo
     private long lastScrollScan;
-    private boolean sawScrollSinceTouch;     // tras tocar la fila de historias, ¿empezaste a deslizar?
-    private static final long STORY_GUESS = 180, WATCHDOG = 1500;
-
-    /** Tocaste fuera de la cortina y no deslizaste: era un toque en una historia. */
-    private final Runnable storyGuess = new Runnable() {
-        @Override
-        public void run() {
-            if (sawScrollSinceTouch || curtain.mode() != Curtain.HOME_FEED) return;
-            // ¿Se ha movido la fila de historias desde que pusiste el dedo? Entonces es un deslizamiento
-            int now = trayMark();
-            if (trayMarkX != Integer.MIN_VALUE && now != Integer.MIN_VALUE && Math.abs(now - trayMarkX) > dp(4)) return;
-            pauseCurtain(700);
-        }
-    };
+    private static final long WATCHDOG = 1500;
 
     /** Mientras Instagram está delante, comprobar de vez en cuando que la cortina sigue donde debe. */
     private final Runnable watchdog = new Runnable() {
@@ -172,6 +159,8 @@ public class BlockerService extends AccessibilityService
         prefs.registerOnSharedPreferenceChangeListener(this);
         curtain = new Curtain(this, this);
         notice = new Notice(this);
+        roast = new Roast(this);
+        tabCover = new TabCover(this);
         reload();
 
         ignoredForDiag.add(getPackageName());
@@ -200,13 +189,15 @@ public class BlockerService extends AccessibilityService
         List<Rules.Rule> r = Rules.load(prefs);
         Set<String> pk = new HashSet<String>();
         for (Rules.Rule rule : r) pk.addAll(rule.packages);
-        igFollowing = prefs.getBoolean(Rules.KEY_IG_FOLLOWING, true);
-        igExplore = prefs.getBoolean(Rules.KEY_IG_EXPLORE, true);
+        igFollowing = prefs.getBoolean(Rules.KEY_IG_FOLLOWING, false);
+        igExplore = prefs.getBoolean(Rules.KEY_IG_EXPLORE, false);
         if (igFollowing || igExplore) pk.add(IG);
         rules = r;
         watched = pk;
         enabled = prefs.getBoolean(Rules.KEY_ENABLED, true);
         pausedUntil = prefs.getLong(Pause.KEY_UNTIL, 0);
+        hideReelsTab = prefs.getBoolean("cat_instagram", true);
+        if (tabCover != null && (!active() || !hideReelsTab)) tabCover.hide();
         allowShared = prefs.getBoolean(Rules.KEY_SHARED, true);
         handler.removeCallbacks(pauseOver);
         long left = pausedUntil - System.currentTimeMillis();
@@ -227,6 +218,10 @@ public class BlockerService extends AccessibilityService
         // La lista de ventanas cambió: si aparece el escritorio (gesto de salir), quitar la cortina ya
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             if (curtain != null && curtain.mode() != Curtain.NONE && launcherVisible()) curtain.hide();
+            if (tabCover != null && (tabCover.showing() || roast.showing()) && launcherVisible()) {
+                tabCover.hide();
+                if (roast.showing()) endRoast();
+            }
             return;
         }
         if (event.getPackageName() == null) return;
@@ -236,7 +231,7 @@ public class BlockerService extends AccessibilityService
                 && !pkg.equals(foregroundPkg)) {
             prevFgPkg = foregroundPkg;
             fgEnteredAt = SystemClock.uptimeMillis();
-            if (passPkg != null && !passPkg.equals(pkg)) passPkg = null; // saliste: se acabó el permiso
+            pass.onForeground(pkg); // saliste: se acabó el permiso
             if (!pkg.equals(IG)) igLastScreenWasChat = false;
         }
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !isTransient(pkg)) {
@@ -245,7 +240,9 @@ public class BlockerService extends AccessibilityService
                 handler.removeCallbacks(watchdog);
                 handler.postDelayed(watchdog, WATCHDOG);
             }
-            if (!pkg.equals(IG)) restHeaderTop = -1;
+            if (!pkg.equals(IG)) {
+                if (tabCover != null) tabCover.hide();
+            }
             foregroundPkg = pkg;
         }
 
@@ -266,23 +263,20 @@ public class BlockerService extends AccessibilityService
             }
         }
 
-        if (!active() || !watched.contains(pkg)) return;
+        if (!active() || !watched.contains(pkg) || roast.showing()) return;
 
         // Vídeo compartido: deslizar al siguiente acaba el permiso
-        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED && pkg.equals(passPkg)
-                && passUrl == null && !passRevoked
-                && SystemClock.uptimeMillis() - passGrantedAt > SHARED_GRACE && isNextVideoSwipe(pkg, event)) {
-            passRevoked = true;
-            handler.removeCallbacks(scanTask);
-            scanPending = true;
-            handler.postDelayed(scanTask, 150);
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED
+                && pass.revocableBySwipe(pkg, SystemClock.uptimeMillis())
+                && SharedPass.isNextVideoSwipe(pkg, sourceId(event))) {
+            pass.revoke();
+            startRoast(pkg);
             return;
         }
 
         if (pkg.equals(IG)) {
             settleRuns = 0;
             if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED && curtain.mode() == Curtain.HOME_FEED) {
-                sawScrollSinceTouch = true;
                 // Algo se ha desplazado: si es el feed (no la fila de historias), devolverlo arriba
                 long now = SystemClock.uptimeMillis();
                 if (now - lastScrollScan > 80) {
@@ -332,6 +326,7 @@ public class BlockerService extends AccessibilityService
     }
 
     private void scan() {
+        if (roast.showing()) return;
         AccessibilityNodeInfo root;
         try {
             root = getRootInActiveWindow();
@@ -345,17 +340,22 @@ public class BlockerService extends AccessibilityService
             String pkg = cs.toString();
             if (!active()) {
                 curtain.hide();
+                tabCover.hide();
                 return;
             }
             if (!watched.contains(pkg)) {
                 // Una notificación o el teclado por encima de Instagram: no es salir de la app
                 if (IG.equals(foregroundPkg) && isTransient(pkg)) return;
                 // Puede ser un instante de una animación: confirmar antes de quitarla
-                if (!pkg.equals(getPackageName())) softHide();
+                if (!pkg.equals(getPackageName())) {
+                    softHide();
+                    tabCover.hide();
+                }
                 return;
             }
 
             if (pkg.equals(IG)) {
+                updateTabCover(root);
                 // ¿Estás en una conversación? (para dejar ver el Reel que te mandan ahí)
                 if (dmThreadVisible(root)) igLastScreenWasChat = true;
                 else if (visible(root, "clips_viewer_view_pager") == null && visible(root, "clips_viewer") == null)
@@ -374,7 +374,7 @@ public class BlockerService extends AccessibilityService
                 }
             }
             // Ya no estás en el vídeo compartido: el permiso no sirve para el próximo
-            if (pkg.equals(passPkg)) passPkg = null;
+            pass.onNoShortVideo(pkg);
 
             if (pkg.equals(IG)) updateCurtain(root);
             else curtain.hide();
@@ -460,40 +460,26 @@ public class BlockerService extends AccessibilityService
         if (rule.type == Rules.ID_SEL || rule.type == Rules.TEXT_SEL || rule.type == Rules.TEXT) return false;
         String url = rule.type == Rules.URL ? currentUrl(root, pkg) : null;
 
-        if (pkg.equals(passPkg)) {
-            if (passRevoked) return false;
-            if (passUrl != null) return passUrl.equals(url);
-            return true;
-        }
         long now = SystemClock.uptimeMillis();
-        boolean fromOtherApp = pkg.equals(foregroundPkg) && now - fgEnteredAt < SHARED_ENTRY_WINDOW
-                && prevFgPkg.length() > 0 && !launcherPkgs.contains(prevFgPkg)
-                && !prevFgPkg.equals(getPackageName()) && !isTransient(prevFgPkg);
+        boolean fromOtherApp = pkg.equals(foregroundPkg)
+                && SharedPass.openedFromOtherApp(prevFgPkg, now - fgEnteredAt, launcherPkgs, getPackageName());
         boolean fromIgChat = pkg.equals(IG) && igLastScreenWasChat;
-        if (!fromOtherApp && !fromIgChat) return false;
-
-        passPkg = pkg;
-        passUrl = url;
-        passGrantedAt = now;
-        passRevoked = false;
-        if (toast) {
+        boolean fresh = !pass.isFor(pkg); // el aviso, solo la primera vez
+        if (!pass.allows(pkg, url, fromOtherApp || fromIgChat, now)) return false;
+        if (toast && fresh) {
             notice.show(L.t("Sin Shorts: video someone sent you, allowed. Swiping to the next one is blocked.",
                     "Sin Shorts: vídeo que te han mandado, permitido. Pasar al siguiente está bloqueado."), 2600);
         }
         return true;
     }
 
-    /** ¿Este desplazamiento es pasar al siguiente vídeo (y no, por ejemplo, abrir los comentarios)? */
-    private static boolean isNextVideoSwipe(String pkg, AccessibilityEvent event) {
-        String id = null;
+    private static String sourceId(AccessibilityEvent event) {
         try {
             AccessibilityNodeInfo src = event.getSource();
-            if (src != null) id = src.getViewIdResourceName();
+            if (src != null) return src.getViewIdResourceName();
         } catch (Exception ignored) {
         }
-        if (pkg.equals(IG)) return id != null && id.contains("clips");
-        if (pkg.equals("com.google.android.youtube")) return id != null && id.contains("reel");
-        return true; // TikTok y otras: cualquier deslizamiento es pasar al siguiente
+        return null;
     }
 
     /** Conversación abierta en Instagram: el cuadro para escribir un mensaje está a la vista. */
@@ -551,21 +537,13 @@ public class BlockerService extends AccessibilityService
     }
 
     private void block(Rules.Rule rule) {
-        long now = SystemClock.uptimeMillis();
-        if (now - lastAction < ACTION_COOLDOWN) {
+        BlockPolicy.Action action = policy.next(rule.type == Rules.APP, SystemClock.uptimeMillis());
+        if (action == BlockPolicy.Action.WAIT) {
             scheduleRecheck();
             return;
         }
-        if (now - retryStart > RETRY_WINDOW) {
-            retryStart = now;
-            retries = 0;
-        }
-        retries++;
-        lastAction = now;
-
-        boolean goHome = rule.type == Rules.APP || retries >= BACKS_BEFORE_HOME;
+        boolean goHome = action == BlockPolicy.Action.HOME;
         performGlobalAction(goHome ? GLOBAL_ACTION_HOME : GLOBAL_ACTION_BACK);
-        if (goHome) retries = 0;
 
         countBlock();
         if (toast) {
@@ -580,7 +558,7 @@ public class BlockerService extends AccessibilityService
     private void scheduleRecheck() {
         handler.removeCallbacks(scanTask);
         scanPending = true;
-        handler.postDelayed(scanTask, ACTION_COOLDOWN + 100);
+        handler.postDelayed(scanTask, BlockPolicy.COOLDOWN + 100);
     }
 
     private void countBlock() {
@@ -591,6 +569,87 @@ public class BlockerService extends AccessibilityService
                 .putInt(Rules.KEY_COUNT, count + 1)
                 .putInt(Rules.KEY_TOTAL, prefs.getInt(Rules.KEY_TOTAL, 0) + 1)
                 .apply();
+    }
+
+    // ------------------------------------------------------- scroll trap
+
+    private static final long NAV_STEP = 450;  // ms for a screen to settle after Back
+    private static final int NAV_MAX_BACKS = 4;
+    private int navBacks;
+    private String roastPkg = "";
+
+    /** You swiped past the video you were sent: tell you off, then land on the home tab. */
+    private void startRoast(String pkg) {
+        handler.removeCallbacks(scanTask);
+        scanPending = false;
+        curtain.hide();
+        tabCover.hide();
+        roastPkg = pkg;
+        navBacks = 0;
+        roast.show(new Runnable() {
+            @Override
+            public void run() {
+                endRoast();
+            }
+        });
+        policy.acted(SystemClock.uptimeMillis());
+        countBlock();
+        handler.removeCallbacks(navigateHome);
+        handler.post(navigateHome);
+    }
+
+    private void endRoast() {
+        handler.removeCallbacks(navigateHome);
+        roast.hide();
+        pass.clear();
+        igLastScreenWasChat = false;
+        handler.removeCallbacks(scanTask);
+        scanPending = true;
+        handler.postDelayed(scanTask, 100);
+    }
+
+    /** Behind the overlay: Back out of the video (and the chat) until the Home tab can be pressed. */
+    private final Runnable navigateHome = new Runnable() {
+        @Override
+        public void run() {
+            // The first Back always happens: it is what closes the video
+            if (navBacks > 0) {
+                AccessibilityNodeInfo root = rootOf(roastPkg);
+                // Left the app (the video came from a link elsewhere), or not Instagram: done
+                if (root == null || !roastPkg.equals(IG)) return;
+                AccessibilityNodeInfo home = visible(root, "feed_tab");
+                if (home != null && click(home)) return;
+                if (navBacks >= NAV_MAX_BACKS) return;
+            }
+            navBacks++;
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            handler.postDelayed(this, NAV_STEP);
+        }
+    };
+
+    /** The app's own window, even while our overlay is on top of it. */
+    private AccessibilityNodeInfo rootOf(String pkg) {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null && r.getPackageName() != null && pkg.equals(r.getPackageName().toString())) return r;
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private void updateTabCover(AccessibilityNodeInfo root) {
+        AccessibilityNodeInfo tab = hideReelsTab ? visible(root, "clips_tab") : null;
+        if (tab == null) tabCover.hide();
+        else tabCover.show(boundsOf(tab));
+    }
+
+    private void hideExtras() {
+        handler.removeCallbacks(navigateHome);
+        if (roast != null) roast.hide();
+        if (tabCover != null) tabCover.hide();
     }
 
     // ------------------------------------------------------- Instagram: cortinas
@@ -651,7 +710,6 @@ public class BlockerService extends AccessibilityService
                     // Solo las pestañas de abajo llevan zona de salida instantánea. La cabecera
                     // (+, corazón, mensajes, logo) queda libre: un toque y entras
                     if (SystemClock.uptimeMillis() >= overlaysFrozenUntil) {
-                        curtain.removeGuards();
                         // Escudo sobre cabecera e historias: con él y la cortina, nada del inicio
                         // se puede deslizar; los toques se convierten en pulsaciones directas
                         curtain.setShield(new Rect(win.left, topLimit(win), win.right, top));
@@ -758,7 +816,6 @@ public class BlockerService extends AccessibilityService
     @Override
     public void onHotspotUp(final float x, final float y, long pressMs) {
         curtain.removeHotspots();
-        curtain.removeGuards();
         final long d = Math.max(40, Math.min(1500, pressMs));
         overlaysFrozenUntil = SystemClock.uptimeMillis() + d + 350;
         // Pulsar directamente la pestaña que hay bajo el dedo (el toque repetido con un
@@ -805,8 +862,7 @@ public class BlockerService extends AccessibilityService
 
     /** Paquetes que aparecen por encima sin que hayas cambiado de app. */
     private boolean isTransient(String pkg) {
-        return pkg.equals(getPackageName()) || pkg.equals("com.android.systemui")
-                || pkg.contains("inputmethod") || pkg.contains("keyboard");
+        return SharedPass.isTransient(pkg, getPackageName());
     }
 
     /**
@@ -854,8 +910,6 @@ public class BlockerService extends AccessibilityService
         outsideWatchUntil = SystemClock.uptimeMillis() + OUTSIDE_WATCH;
         handler.removeCallbacks(outsideTick);
         handler.post(outsideTick);
-        // En el inicio, lo único sin tapar es la fila de historias: si no empiezas a deslizar
-        // enseguida, has tocado una historia → quitar la cortina sin esperar al visor
     }
 
     // ------------------------------------------- escudo de la parte de arriba del inicio
@@ -972,26 +1026,6 @@ public class BlockerService extends AccessibilityService
         }
     }
 
-    /** Toque sobre la cabecera o «Inicio»: repetirlo en Instagram sin quitar la cortina. */
-    @Override
-    public void onGuardTap(final float x, final float y, long pressMs) {
-        curtain.removeGuards();
-        curtain.removeHotspots();
-        final long d = Math.max(40, Math.min(1000, pressMs));
-        // Hasta que Instagram reciba el toque repetido, no volver a poner zonas encima
-        overlaysFrozenUntil = SystemClock.uptimeMillis() + d + 350;
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                tapAt(x, y, d);
-            }
-        }, 30);
-        // Volver a poner las zonas protegidas cuando Instagram haya respondido al toque
-        handler.removeCallbacks(scanTask);
-        scanPending = true;
-        handler.postDelayed(scanTask, d + 300);
-    }
-
     private void tapAt(float x, float y, long d) {
         try {
             android.graphics.Path path = new android.graphics.Path();
@@ -1054,35 +1088,6 @@ public class BlockerService extends AccessibilityService
         return false;
     }
 
-    /** Posición horizontal del primer elemento visible de la fila de historias. */
-    private int trayMark() {
-        try {
-            AccessibilityNodeInfo root = getRootInActiveWindow();
-            if (root == null) return Integer.MIN_VALUE;
-            AccessibilityNodeInfo tray = visible(root, "reels_tray_container");
-            if (tray == null) return Integer.MIN_VALUE;
-            ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
-            q.add(tray);
-            int seen = 0;
-            Rect tb = boundsOf(tray);
-            while (!q.isEmpty() && seen < 60) {
-                AccessibilityNodeInfo n = q.poll();
-                seen++;
-                if (n != tray && n.isVisibleToUser()) {
-                    Rect b = boundsOf(n);
-                    // un elemento de la fila (más estrecho que la fila entera)
-                    if (b.width() > 0 && b.width() < tb.width() / 2) return b.left;
-                }
-                for (int i = 0; i < n.getChildCount(); i++) {
-                    AccessibilityNodeInfo c = n.getChild(i);
-                    if (c != null) q.add(c);
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return Integer.MIN_VALUE;
-    }
-
     /** ¿Se ve el escritorio o la vista de apps recientes? (gesto de salir de Instagram) */
     private boolean launcherVisible() {
         if (launcherPkgs.isEmpty()) return false;
@@ -1091,20 +1096,6 @@ public class BlockerService extends AccessibilityService
                 if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                 AccessibilityNodeInfo r = w.getRoot();
                 if (r != null && r.getPackageName() != null && launcherPkgs.contains(r.getPackageName().toString())) return true;
-            }
-        } catch (Exception ignored) {
-        }
-        return false;
-    }
-
-    private static boolean isHomeTabClick(AccessibilityEvent event) {
-        try {
-            AccessibilityNodeInfo src = event.getSource();
-            if (src == null) return false;
-            for (int i = 0; i < 3 && src != null; i++) {
-                String id = src.getViewIdResourceName();
-                if (id != null && id.endsWith(":id/feed_tab")) return true;
-                src = src.getParent();
             }
         } catch (Exception ignored) {
         }
@@ -1580,11 +1571,13 @@ public class BlockerService extends AccessibilityService
     @Override
     public void onInterrupt() {
         if (curtain != null) curtain.hide();
+        hideExtras();
     }
 
     @Override
     public boolean onUnbind(Intent intent) {
         if (curtain != null) curtain.hide();
+        hideExtras();
         return super.onUnbind(intent);
     }
 
@@ -1592,6 +1585,7 @@ public class BlockerService extends AccessibilityService
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (curtain != null) curtain.hide();
+        hideExtras();
         if (notice != null) notice.destroy();
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
         super.onDestroy();

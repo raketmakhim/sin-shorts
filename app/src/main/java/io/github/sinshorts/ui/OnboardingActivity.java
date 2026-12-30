@@ -1,5 +1,9 @@
-package io.github.sinshorts;
+package io.github.sinshorts.ui;
 
+import io.github.sinshorts.MainActivity;
+import io.github.sinshorts.core.L;
+import io.github.sinshorts.core.Pause;
+import io.github.sinshorts.core.Rules;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;

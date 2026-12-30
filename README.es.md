@@ -60,7 +60,7 @@ paquete[,paquete2] | tipo:valor
 
 Ejemplo: `com.google.android.youtube | id:reel_recycler`
 
-Las reglas incluidas están en `app/src/main/java/io/github/sinshorts/Rules.java`.
+Las reglas incluidas están en `app/src/main/java/io/github/sinshorts/core/Rules.java`.
 
 ## Compilar
 
@@ -83,13 +83,11 @@ La primera vez crea una clave de firma `sinshorts.keystore`. Guárdala: para ins
 app/src/main/
   AndroidManifest.xml
   java/io/github/sinshorts/
-    BlockerService.java   servicio de accesibilidad: detecta y sale
-    Rules.java            reglas incluidas y formato de reglas
-    MainActivity.java     pantalla de ajustes
-    OnboardingActivity.java  guía de puesta en marcha
-    Curtain.java          cortina sobre el feed de Instagram
-    L.java                idioma de la app (inglés / español)
-    Diagnostics.java      capturas del modo diagnóstico
+    BlockerService.java      servicio de accesibilidad: detecta y sale
+    MainActivity.java        pantalla de ajustes
+    core/                    reglas, pausa, idioma (inglés / español), capturas de diagnóstico
+    overlay/                 cortina sobre el feed de Instagram, tapa de pestaña, avisos
+    ui/                      guía de puesta en marcha, pantalla de pausa, componentes
   res/xml/accessibility_service.xml
 ```
 
