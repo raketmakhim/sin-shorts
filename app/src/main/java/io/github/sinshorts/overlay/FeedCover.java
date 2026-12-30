@@ -41,9 +41,6 @@ public final class FeedCover {
 
         void onShieldSwipe(float x0, float y0, float dx);
 
-        /** Has puesto el dedo sobre un botón de Instagram que saca del inicio (perfil, mensajes…). */
-        void onHotspotDown();
-
         /** Has levantado el dedo de ese botón: repetir el toque en Instagram. */
         void onHotspotUp(float x, float y, long pressMs);
     }
@@ -210,18 +207,25 @@ public final class FeedCover {
             View v = new View(service);
             v.setOnTouchListener(new View.OnTouchListener() {
                 long t0;
+                float x0, y0;
 
                 @Override
                 public boolean onTouch(View view, android.view.MotionEvent e) {
                     switch (e.getActionMasked()) {
                         case android.view.MotionEvent.ACTION_DOWN:
                             t0 = e.getEventTime();
+                            x0 = e.getRawX();
+                            y0 = e.getRawY();
                             hotspotTouchActive = true;
-                            actions.onHotspotDown();
                             return true;
                         case android.view.MotionEvent.ACTION_UP:
                             hotspotTouchActive = false;
-                            actions.onHotspotUp(e.getRawX(), e.getRawY(), e.getEventTime() - t0);
+                            // A swipe is not a press: leave the cover where it is
+                            boolean swiped = Math.abs(e.getRawX() - x0) > dp(12)
+                                    || Math.abs(e.getRawY() - y0) > dp(12);
+                            if (!swiped) {
+                                actions.onHotspotUp(e.getRawX(), e.getRawY(), e.getEventTime() - t0);
+                            }
                             return true;
                         case android.view.MotionEvent.ACTION_CANCEL:
                             hotspotTouchActive = false;

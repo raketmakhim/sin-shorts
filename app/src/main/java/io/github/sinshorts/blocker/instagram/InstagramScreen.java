@@ -37,7 +37,6 @@ public final class InstagramScreen implements FeedCover.Actions {
     private static final long ENTER_ANIMATION = 330;
     private static final long ENTER_ANIMATION_MARGIN = 20;  // ms extra, so the animation has surely ended
     private static final long HOME_TAB_SCAN_DELAY = 80;  // ms after tapping Home, before repositioning the cover
-    private static final long HOTSPOT_HOLD_PAUSE = 2000;  // ms without the cover while a finger rests on a button
     private static final long LONG_PRESS_TIME = 500;  // ms held down that counts as a long press
     private static final long MAX_PRESS_TIME = 1500;  // ms, the longest touch repeated on Instagram
     private static final long MIN_PRESS_TIME = 40;  // ms, the shortest touch repeated on Instagram
@@ -496,18 +495,11 @@ public final class InstagramScreen implements FeedCover.Actions {
         }
     }
 
-    /** Finger on profile, messages…: remove the cover that very instant. */
-    @Override
-    public void onHotspotDown() {
-        handler.removeCallbacks(settleTask);
-        feedCoverPausedUntil = Math.max(feedCoverPausedUntil, SystemClock.uptimeMillis() + HOTSPOT_HOLD_PAUSE);
-        feedCover.hideKeepingHotspots();
-    }
-
-    /** Finger lifted: repeat the touch (with the same duration) on Instagram. */
+    /** A button was pressed: remove the cover and repeat the touch (with the same duration) on Instagram. */
     @Override
     public void onHotspotUp(final float x, final float y, long pressMs) {
-        feedCover.removeHotspots();
+        handler.removeCallbacks(settleTask);
+        feedCover.hide();
         final long d = Math.max(MIN_PRESS_TIME, Math.min(MAX_PRESS_TIME, pressMs));
         overlaysFrozenUntil = SystemClock.uptimeMillis() + d + OVERLAY_FREEZE_MARGIN;
         // Press the tab under the finger directly (the touch repeated with a
