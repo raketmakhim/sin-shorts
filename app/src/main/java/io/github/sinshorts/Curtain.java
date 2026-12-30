@@ -32,9 +32,6 @@ final class Curtain {
         /** Has tocado la pantalla fuera de la cortina (historias, mensajes, pestañas…). */
         void onOutsideTouch();
 
-        /** Toque (sin deslizar) sobre una zona protegida: repetirlo en Instagram sin quitar la cortina. */
-        void onGuardTap(float x, float y, long pressMs);
-
         /** Escudo de la parte de arriba del inicio: toque, pulsación larga y deslizamiento horizontal. */
         void onShieldTap(float x, float y);
 
@@ -55,15 +52,12 @@ final class Curtain {
 
     private View view;
     private int mode = NONE;
-    private boolean passThrough;
 
     // Zonas invisibles sobre los botones que sacan del inicio (pestañas, iconos de la cabecera)
     private final java.util.List<View> hotspotViews = new java.util.ArrayList<View>();
     private final java.util.List<Rect> hotspotRects = new java.util.ArrayList<Rect>();
     private boolean hotspotTouchActive;
 
-    private final java.util.List<View> guardViews = new java.util.ArrayList<View>();
-    private final java.util.List<Rect> guardRects = new java.util.ArrayList<Rect>();
     private final Rect bounds = new Rect();
 
     Curtain(AccessibilityService service, Actions actions) {
@@ -97,62 +91,6 @@ final class Curtain {
         } catch (Exception e) {
             view = null;
             mode = NONE;
-        }
-    }
-
-    /** Quitar al momento (por ejemplo, al salir de Instagram). */
-    void setPassThrough(boolean on) {
-        if (passThrough == on) return;
-        passThrough = on;
-        if (view != null) {
-            try {
-                wm.updateViewLayout(view, params(bounds, mode));
-            } catch (Exception ignored) {
-            }
-        }
-    }
-
-    /**
-     * Zonas protegidas sobre la cabecera y la pestaña «Inicio»: un toque se repite en
-     * Instagram (el logo sigue abriendo su menú), pero los deslizamientos se bloquean,
-     * así que desde ahí no se puede arrastrar el feed ni saltar a Reels.
-     */
-    void setGuards(java.util.List<Rect> rects) {
-        if (hotspotTouchActive) return;
-        if (rects.equals(guardRects)) return;
-        removeGuards();
-        removeHotspots(); // se vuelven a poner encima de las zonas protegidas
-        for (Rect r : rects) {
-            if (r.width() <= 0 || r.height() <= 0) continue;
-            View v = new View(service);
-            v.setOnTouchListener(new View.OnTouchListener() {
-                float x0, y0;
-                long t0;
-
-                @Override
-                public boolean onTouch(View view, android.view.MotionEvent e) {
-                    switch (e.getActionMasked()) {
-                        case android.view.MotionEvent.ACTION_DOWN:
-                            x0 = e.getRawX();
-                            y0 = e.getRawY();
-                            t0 = e.getEventTime();
-                            return true;
-                        case android.view.MotionEvent.ACTION_UP:
-                            if (Math.abs(e.getRawX() - x0) < dp(14) && Math.abs(e.getRawY() - y0) < dp(14)) {
-                                actions.onGuardTap(x0, y0, e.getEventTime() - t0);
-                            }
-                            return true;
-                        default:
-                            return true;
-                    }
-                }
-            });
-            try {
-                wm.addView(v, overlayParams(r));
-                guardViews.add(v);
-                guardRects.add(new Rect(r));
-            } catch (Exception ignored) {
-            }
         }
     }
 
@@ -242,17 +180,6 @@ final class Curtain {
         shieldRect.setEmpty();
     }
 
-    void removeGuards() {
-        for (View v : guardViews) {
-            try {
-                wm.removeView(v);
-            } catch (Exception ignored) {
-            }
-        }
-        guardViews.clear();
-        guardRects.clear();
-    }
-
     private WindowManager.LayoutParams overlayParams(Rect r) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(r.width(), r.height(),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -327,7 +254,6 @@ final class Curtain {
     /** Quita solo la cortina visible; las zonas táctiles siguen hasta que levantes el dedo. */
     void hideKeepingHotspots() {
         boolean keep = hotspotTouchActive;
-        removeGuards();
         removeShield();
         if (view != null) {
             try {
@@ -338,15 +264,12 @@ final class Curtain {
         view = null;
         mode = NONE;
         bounds.setEmpty();
-        passThrough = false;
         if (!keep) removeHotspots();
     }
 
     void hide() {
         removeShield();
-        removeGuards();
         removeHotspots();
-        passThrough = false;
         if (view != null) {
             try {
                 wm.removeView(view);
@@ -365,8 +288,6 @@ final class Curtain {
                 | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 // Avisar al instante de cualquier toque fuera de la cortina
                 | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
-        // Durante un gesto reenviado a Instagram, la cortina se ve pero deja pasar los toques
-        if (passThrough) flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 r.width(), r.height(),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

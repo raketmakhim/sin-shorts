@@ -109,26 +109,10 @@ public class BlockerService extends AccessibilityService
     private static final long ENTER_ANIMATION = 330;
     private long igEnteredAt;
     private String foregroundPkg = "";
-    private long lastAnchorFix;
     private int anchorSteps;
     private long overlaysFrozenUntil;
-    private int trayMarkX = Integer.MIN_VALUE; // posición de la primera historia al tocar la fila
-    private int restHeaderTop = -1;          // posición de la cabecera con el feed arriba del todo
     private long lastScrollScan;
-    private boolean sawScrollSinceTouch;     // tras tocar la fila de historias, ¿empezaste a deslizar?
-    private static final long STORY_GUESS = 180, WATCHDOG = 1500;
-
-    /** Tocaste fuera de la cortina y no deslizaste: era un toque en una historia. */
-    private final Runnable storyGuess = new Runnable() {
-        @Override
-        public void run() {
-            if (sawScrollSinceTouch || curtain.mode() != Curtain.HOME_FEED) return;
-            // ¿Se ha movido la fila de historias desde que pusiste el dedo? Entonces es un deslizamiento
-            int now = trayMark();
-            if (trayMarkX != Integer.MIN_VALUE && now != Integer.MIN_VALUE && Math.abs(now - trayMarkX) > dp(4)) return;
-            pauseCurtain(700);
-        }
-    };
+    private static final long WATCHDOG = 1500;
 
     /** Mientras Instagram está delante, comprobar de vez en cuando que la cortina sigue donde debe. */
     private final Runnable watchdog = new Runnable() {
@@ -256,7 +240,6 @@ public class BlockerService extends AccessibilityService
                 handler.postDelayed(watchdog, WATCHDOG);
             }
             if (!pkg.equals(IG)) {
-                restHeaderTop = -1;
                 if (tabCover != null) tabCover.hide();
             }
             foregroundPkg = pkg;
@@ -293,7 +276,6 @@ public class BlockerService extends AccessibilityService
         if (pkg.equals(IG)) {
             settleRuns = 0;
             if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED && curtain.mode() == Curtain.HOME_FEED) {
-                sawScrollSinceTouch = true;
                 // Algo se ha desplazado: si es el feed (no la fila de historias), devolverlo arriba
                 long now = SystemClock.uptimeMillis();
                 if (now - lastScrollScan > 80) {
@@ -749,7 +731,6 @@ public class BlockerService extends AccessibilityService
                     // Solo las pestañas de abajo llevan zona de salida instantánea. La cabecera
                     // (+, corazón, mensajes, logo) queda libre: un toque y entras
                     if (SystemClock.uptimeMillis() >= overlaysFrozenUntil) {
-                        curtain.removeGuards();
                         // Escudo sobre cabecera e historias: con él y la cortina, nada del inicio
                         // se puede deslizar; los toques se convierten en pulsaciones directas
                         curtain.setShield(new Rect(win.left, topLimit(win), win.right, top));
@@ -856,7 +837,6 @@ public class BlockerService extends AccessibilityService
     @Override
     public void onHotspotUp(final float x, final float y, long pressMs) {
         curtain.removeHotspots();
-        curtain.removeGuards();
         final long d = Math.max(40, Math.min(1500, pressMs));
         overlaysFrozenUntil = SystemClock.uptimeMillis() + d + 350;
         // Pulsar directamente la pestaña que hay bajo el dedo (el toque repetido con un
@@ -952,8 +932,6 @@ public class BlockerService extends AccessibilityService
         outsideWatchUntil = SystemClock.uptimeMillis() + OUTSIDE_WATCH;
         handler.removeCallbacks(outsideTick);
         handler.post(outsideTick);
-        // En el inicio, lo único sin tapar es la fila de historias: si no empiezas a deslizar
-        // enseguida, has tocado una historia → quitar la cortina sin esperar al visor
     }
 
     // ------------------------------------------- escudo de la parte de arriba del inicio
@@ -1070,26 +1048,6 @@ public class BlockerService extends AccessibilityService
         }
     }
 
-    /** Toque sobre la cabecera o «Inicio»: repetirlo en Instagram sin quitar la cortina. */
-    @Override
-    public void onGuardTap(final float x, final float y, long pressMs) {
-        curtain.removeGuards();
-        curtain.removeHotspots();
-        final long d = Math.max(40, Math.min(1000, pressMs));
-        // Hasta que Instagram reciba el toque repetido, no volver a poner zonas encima
-        overlaysFrozenUntil = SystemClock.uptimeMillis() + d + 350;
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                tapAt(x, y, d);
-            }
-        }, 30);
-        // Volver a poner las zonas protegidas cuando Instagram haya respondido al toque
-        handler.removeCallbacks(scanTask);
-        scanPending = true;
-        handler.postDelayed(scanTask, d + 300);
-    }
-
     private void tapAt(float x, float y, long d) {
         try {
             android.graphics.Path path = new android.graphics.Path();
@@ -1152,35 +1110,6 @@ public class BlockerService extends AccessibilityService
         return false;
     }
 
-    /** Posición horizontal del primer elemento visible de la fila de historias. */
-    private int trayMark() {
-        try {
-            AccessibilityNodeInfo root = getRootInActiveWindow();
-            if (root == null) return Integer.MIN_VALUE;
-            AccessibilityNodeInfo tray = visible(root, "reels_tray_container");
-            if (tray == null) return Integer.MIN_VALUE;
-            ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
-            q.add(tray);
-            int seen = 0;
-            Rect tb = boundsOf(tray);
-            while (!q.isEmpty() && seen < 60) {
-                AccessibilityNodeInfo n = q.poll();
-                seen++;
-                if (n != tray && n.isVisibleToUser()) {
-                    Rect b = boundsOf(n);
-                    // un elemento de la fila (más estrecho que la fila entera)
-                    if (b.width() > 0 && b.width() < tb.width() / 2) return b.left;
-                }
-                for (int i = 0; i < n.getChildCount(); i++) {
-                    AccessibilityNodeInfo c = n.getChild(i);
-                    if (c != null) q.add(c);
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return Integer.MIN_VALUE;
-    }
-
     /** ¿Se ve el escritorio o la vista de apps recientes? (gesto de salir de Instagram) */
     private boolean launcherVisible() {
         if (launcherPkgs.isEmpty()) return false;
@@ -1189,20 +1118,6 @@ public class BlockerService extends AccessibilityService
                 if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                 AccessibilityNodeInfo r = w.getRoot();
                 if (r != null && r.getPackageName() != null && launcherPkgs.contains(r.getPackageName().toString())) return true;
-            }
-        } catch (Exception ignored) {
-        }
-        return false;
-    }
-
-    private static boolean isHomeTabClick(AccessibilityEvent event) {
-        try {
-            AccessibilityNodeInfo src = event.getSource();
-            if (src == null) return false;
-            for (int i = 0; i < 3 && src != null; i++) {
-                String id = src.getViewIdResourceName();
-                if (id != null && id.endsWith(":id/feed_tab")) return true;
-                src = src.getParent();
             }
         } catch (Exception ignored) {
         }
