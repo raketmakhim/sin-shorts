@@ -8,7 +8,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Herramientas de Android
         run: |
           sudo apt-get update
@@ -17,7 +17,7 @@ jobs:
         env:
           KS_PASS: ${{ secrets.KS_PASS || 'sinshorts' }}
         run: ./build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: SinShorts-apk
           path: build/SinShorts.apk
