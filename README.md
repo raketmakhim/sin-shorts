@@ -89,10 +89,15 @@ app/src/main/
   java/io/github/sinshorts/
     BlockerService.java      accessibility service: detects and exits
     MainActivity.java        settings screen
-    core/                    rules, pause, language (English / Spanish), diagnostic captures
+    core/                    rules, pause, language (English / Spanish), diagnostic captures, screen helpers
+    blocker/                 the "Following" button (split out of BlockerService)
     overlay/                 curtain over Instagram's feed, tab cover, notices
     ui/                      setup guide, pause screen, shared widgets
   res/xml/accessibility_service.xml
 ```
+
+## To do
+
+- Make Instagram’s covers move with the app when you swipe away from it, instead of coming off a moment later. This means attaching them to Instagram’s window, which needs Android 14 or newer.
 
 MIT licence.

@@ -25,6 +25,7 @@ import android.widget.TextView;
 public final class FeedCover {
 
     public static final int NONE = 0, HOME_FEED = 1, EXPLORE = 2;
+    private static final int MAX_TAP_MOVEMENT_DP = 12;  // a finger that moves further is swiping
 
     public interface Actions {
         void openFollowingFeed();
@@ -40,9 +41,6 @@ public final class FeedCover {
         void onShieldLongPress(float x, float y);
 
         void onShieldSwipe(float x0, float y0, float dx);
-
-        /** Has puesto el dedo sobre un botón de Instagram que saca del inicio (perfil, mensajes…). */
-        void onHotspotDown();
 
         /** Has levantado el dedo de ese botón: repetir el toque en Instagram. */
         void onHotspotUp(float x, float y, long pressMs);
@@ -139,7 +137,7 @@ public final class FeedCover {
                         h.postDelayed(longPress, 500);
                         return true;
                     case android.view.MotionEvent.ACTION_MOVE:
-                        if (!moved && (Math.abs(e.getRawX() - x0) > dp(12) || Math.abs(e.getRawY() - y0) > dp(12))) {
+                        if (!moved && movedTooFar(x0, y0, e)) {
                             moved = true;
                             h.removeCallbacks(longPress);
                         }
@@ -210,18 +208,24 @@ public final class FeedCover {
             View v = new View(service);
             v.setOnTouchListener(new View.OnTouchListener() {
                 long t0;
+                float x0, y0;
 
                 @Override
                 public boolean onTouch(View view, android.view.MotionEvent e) {
                     switch (e.getActionMasked()) {
                         case android.view.MotionEvent.ACTION_DOWN:
                             t0 = e.getEventTime();
+                            x0 = e.getRawX();
+                            y0 = e.getRawY();
                             hotspotTouchActive = true;
-                            actions.onHotspotDown();
                             return true;
                         case android.view.MotionEvent.ACTION_UP:
                             hotspotTouchActive = false;
-                            actions.onHotspotUp(e.getRawX(), e.getRawY(), e.getEventTime() - t0);
+                            // A swipe is not a press: leave the cover where it is
+                            boolean swiped = movedTooFar(x0, y0, e);
+                            if (!swiped) {
+                                actions.onHotspotUp(e.getRawX(), e.getRawY(), e.getEventTime() - t0);
+                            }
                             return true;
                         case android.view.MotionEvent.ACTION_CANCEL:
                             hotspotTouchActive = false;
@@ -303,6 +307,14 @@ public final class FeedCover {
         } catch (Exception ignored) {
         }
         return p;
+    }
+
+    /** Has the finger moved too far from where it touched down to count as a tap? */
+    private boolean movedTooFar(float startX, float startY, android.view.MotionEvent e) {
+        boolean movedSideways = Math.abs(e.getRawX() - startX) > dp(MAX_TAP_MOVEMENT_DP);
+        boolean movedUpOrDown = Math.abs(e.getRawY() - startY) > dp(MAX_TAP_MOVEMENT_DP);
+
+        return movedSideways || movedUpOrDown;
     }
 
     private int dp(int v) {

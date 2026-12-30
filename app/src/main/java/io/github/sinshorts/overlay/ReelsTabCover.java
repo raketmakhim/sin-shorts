@@ -12,6 +12,10 @@ import android.view.WindowManager;
 /** Opaque patch over Instagram's Reels tab button, so there is nothing to see or tap. */
 public final class ReelsTabCover {
 
+    // The background of Instagram's tab bar, in each theme
+    private static final int DARK_BAR_COLOR = 0xFF202125;
+    private static final int LIGHT_BAR_COLOR = 0xFFFFFFFF;
+
     private final AccessibilityService service;
     private final WindowManager wm;
     private View view;
@@ -36,7 +40,11 @@ public final class ReelsTabCover {
         boolean dark = (service.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         View v = new View(service);
-        v.setBackgroundColor(dark ? 0xFF000000 : 0xFFFFFFFF);
+        int barColor = LIGHT_BAR_COLOR;
+        if (dark) {
+            barColor = DARK_BAR_COLOR;
+        }
+        v.setBackgroundColor(barColor);
         v.setClickable(true);
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(r.width(), r.height(), r.left, r.top,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
