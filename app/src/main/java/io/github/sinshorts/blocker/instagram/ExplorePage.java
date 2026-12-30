@@ -22,12 +22,12 @@ final class ExplorePage {
 
     private final AccessibilityService service;
     private final PopupMessage popup;
-    private final InstagramScreen instagram;
+    private final FeedCoverController controller;
 
-    ExplorePage(AccessibilityService service, PopupMessage popup, InstagramScreen instagram) {
+    ExplorePage(AccessibilityService service, PopupMessage popup, FeedCoverController controller) {
         this.service = service;
         this.popup = popup;
-        this.instagram = instagram;
+        this.controller = controller;
     }
 
     /** Covers the Explore grid, unless you are typing a search. False if there is nothing to cover. */
@@ -40,7 +40,7 @@ final class ExplorePage {
         // to load) and keep it while you stay there without typing: no flicker
         boolean exploreIsShowing = grid
                 || bar != null
-                || instagram.feedCover.mode() == FeedCover.EXPLORE;
+                || controller.feedCover.mode() == FeedCover.EXPLORE;
 
         if (typing || !exploreIsShowing) {
             return false;
@@ -52,7 +52,7 @@ final class ExplorePage {
         } else if (field != null) {
             top = Math.max(top, boundsOf(field).bottom);
         }
-        instagram.showFeedCover(FeedCover.EXPLORE, new Rect(win.left, top, win.right, bottom));
+        controller.showFeedCover(FeedCover.EXPLORE, new Rect(win.left, top, win.right, bottom));
         return true;
     }
 
@@ -68,7 +68,7 @@ final class ExplorePage {
             searchBar = visible(root, SEARCH_BAR_FALLBACK_ID);
         }
 
-        instagram.pauseFeedCover(SEARCH_OPEN_PAUSE);
+        controller.pauseFeedCover(SEARCH_OPEN_PAUSE);
         boolean opened = searchBar != null && click(searchBar);
 
         if (!opened) {

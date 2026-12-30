@@ -25,6 +25,7 @@ import android.widget.TextView;
 public final class FeedCover {
 
     public static final int NONE = 0, HOME_FEED = 1, EXPLORE = 2;
+    private static final int MAX_TAP_MOVEMENT_DP = 12;  // a finger that moves further is swiping
 
     public interface Actions {
         void openFollowingFeed();
@@ -136,7 +137,7 @@ public final class FeedCover {
                         h.postDelayed(longPress, 500);
                         return true;
                     case android.view.MotionEvent.ACTION_MOVE:
-                        if (!moved && (Math.abs(e.getRawX() - x0) > dp(12) || Math.abs(e.getRawY() - y0) > dp(12))) {
+                        if (!moved && movedTooFar(x0, y0, e)) {
                             moved = true;
                             h.removeCallbacks(longPress);
                         }
@@ -221,8 +222,7 @@ public final class FeedCover {
                         case android.view.MotionEvent.ACTION_UP:
                             hotspotTouchActive = false;
                             // A swipe is not a press: leave the cover where it is
-                            boolean swiped = Math.abs(e.getRawX() - x0) > dp(12)
-                                    || Math.abs(e.getRawY() - y0) > dp(12);
+                            boolean swiped = movedTooFar(x0, y0, e);
                             if (!swiped) {
                                 actions.onHotspotUp(e.getRawX(), e.getRawY(), e.getEventTime() - t0);
                             }
@@ -307,6 +307,14 @@ public final class FeedCover {
         } catch (Exception ignored) {
         }
         return p;
+    }
+
+    /** Has the finger moved too far from where it touched down to count as a tap? */
+    private boolean movedTooFar(float startX, float startY, android.view.MotionEvent e) {
+        boolean movedSideways = Math.abs(e.getRawX() - startX) > dp(MAX_TAP_MOVEMENT_DP);
+        boolean movedUpOrDown = Math.abs(e.getRawY() - startY) > dp(MAX_TAP_MOVEMENT_DP);
+
+        return movedSideways || movedUpOrDown;
     }
 
     private int dp(int v) {

@@ -41,7 +41,7 @@ final class HomeFeed {
 
     private final AccessibilityService service;
     private final Handler handler;
-    private final InstagramScreen instagram;
+    private final FeedCoverController controller;
     private final FollowingFeed followingFeed;
 
     // --- Scrolling the home feed back to the top
@@ -56,7 +56,7 @@ final class HomeFeed {
     private final Runnable anchorTask = new Runnable() {
         @Override
         public void run() {
-            if (instagram.feedCover.mode() != FeedCover.HOME_FEED) {
+            if (controller.feedCover.mode() != FeedCover.HOME_FEED) {
                 return;
             }
             AccessibilityNodeInfo root = service.getRootInActiveWindow();
@@ -77,14 +77,14 @@ final class HomeFeed {
         }
     };
 
-    HomeFeed(AccessibilityService service, Handler handler, PopupMessage popup, final InstagramScreen instagram) {
+    HomeFeed(AccessibilityService service, Handler handler, PopupMessage popup, final FeedCoverController controller) {
         this.service = service;
         this.handler = handler;
-        this.instagram = instagram;
+        this.controller = controller;
         followingFeed = new FollowingFeed(service, handler, popup, new LongConsumer() {
             @Override
             public void accept(long ms) {
-                instagram.pauseFeedCover(ms);
+                controller.pauseFeedCover(ms);
             }
         });
     }
@@ -105,14 +105,14 @@ final class HomeFeed {
         if (stories != null) {
             top = Math.max(top, boundsOf(stories).bottom);
         }
-        if (instagram.showFeedCover(FeedCover.HOME_FEED, new Rect(win.left, top, win.right, bottom))) {
+        if (controller.showFeedCover(FeedCover.HOME_FEED, new Rect(win.left, top, win.right, bottom))) {
             // Only the bottom tabs get an instant exit zone. The header
             // (+, heart, messages, logo) stays free: one tap and you're in
-            if (!instagram.overlaysFrozen()) {
+            if (!controller.overlaysFrozen()) {
                 // Shield over the header and stories: with it and the cover, nothing on home
                 // can be scrolled; touches become direct presses
-                instagram.feedCover.setShield(new Rect(win.left, ScreenHelpers.topLimit(service, win), win.right, top));
-                instagram.feedCover.setHotspots(exitButtons(root));
+                controller.feedCover.setShield(new Rect(win.left, ScreenHelpers.topLimit(service, win), win.right, top));
+                controller.feedCover.setHotspots(exitButtons(root));
             }
         }
         return true;
@@ -172,9 +172,9 @@ final class HomeFeed {
         boolean isLogo = logo != null && Rect.intersects(boundsOf(logo), boundsOf(node));
         // Remove cover and shield now: you're going to another screen (or the logo menu)
         if (isLogo) {
-            instagram.pauseFeedCover(LOGO_TAP_PAUSE);
+            controller.pauseFeedCover(LOGO_TAP_PAUSE);
         } else {
-            instagram.pauseFeedCover(SHIELD_TAP_PAUSE);
+            controller.pauseFeedCover(SHIELD_TAP_PAUSE);
         }
         if (isLogo || !node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             // The logo doesn't respond to a direct press: real touch (the shield is already gone)
@@ -184,7 +184,7 @@ final class HomeFeed {
                 public void run() {
                     tap(service, fx, fy, TAP_DURATION);
                 }
-            }, InstagramScreen.TAP_REPEAT_DELAY);
+            }, FeedCoverController.TAP_REPEAT_DELAY);
         }
     }
 
@@ -193,7 +193,7 @@ final class HomeFeed {
         if (node == null) {
             return;
         }
-        instagram.pauseFeedCover(LONG_PRESS_PAUSE);
+        controller.pauseFeedCover(LONG_PRESS_PAUSE);
         node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
     }
 
