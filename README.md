@@ -75,7 +75,7 @@ sudo apt install openjdk-17-jdk aapt apksigner dalvik-exchange zipalign curl
 ./build.sh            # → build/SinShorts.apk
 ```
 
-The first run creates a signing key, `sinshorts.keystore`. Keep it: installing a new version over an old one requires the same key.
+The first run creates a signing key, `sinshorts.keystore`. Keep it: installing a new version over an old one requires the same key. For GitHub builds, store it base64-encoded in the `KEYSTORE_BASE64` secret and its password in `KS_PASS`; without them each run makes a new key.
 
 **Option B — GitHub:** the `.github/workflows/build.yml` workflow builds the APK on every push and attaches it in the *Actions* tab.
 
