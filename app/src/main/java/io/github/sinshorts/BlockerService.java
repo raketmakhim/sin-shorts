@@ -1,9 +1,11 @@
 package io.github.sinshorts;
 
+import io.github.sinshorts.core.BlockPolicy;
 import io.github.sinshorts.core.Diagnostics;
 import io.github.sinshorts.core.L;
 import io.github.sinshorts.core.Pause;
 import io.github.sinshorts.core.Rules;
+import io.github.sinshorts.core.SharedPass;
 import io.github.sinshorts.overlay.Curtain;
 import io.github.sinshorts.overlay.Notice;
 import io.github.sinshorts.overlay.Roast;
@@ -43,9 +45,6 @@ public class BlockerService extends AccessibilityService
 
     private static final long SCAN_DELAY_STATE = 120;    // ms tras cambiar de pantalla
     private static final long SCAN_DELAY_CONTENT = 300;  // ms de margen mientras hay cambios
-    private static final long ACTION_COOLDOWN = 700;     // ms mínimos entre dos "Atrás"
-    private static final long RETRY_WINDOW = 4000;       // ventana para contar reintentos
-    private static final int BACKS_BEFORE_HOME = 3;
     private static final long DIAG_INTERVAL = 1000;
     private static final int DIAG_MAX_NODES = 2500;
 
@@ -82,15 +81,10 @@ public class BlockerService extends AccessibilityService
     private volatile long pausedUntil;      // pausa temporal (hora del reloj, ms)
 
     // --- Vídeos que te mandan: se permite ese, y solo ese
-    private static final long SHARED_ENTRY_WINDOW = 4000; // abrir desde otra app: hasta 4 s
-    private static final long SHARED_GRACE = 1200;        // primeros ms: los desplazamientos no cuentan
     private String prevFgPkg = "";
     private long fgEnteredAt;
     private boolean igLastScreenWasChat;
-    private String passPkg;
-    private String passUrl;
-    private long passGrantedAt;
-    private boolean passRevoked;
+    private final SharedPass pass = new SharedPass();
 
     /** Fin de la pausa: el bloqueo vuelve solo. */
     private final Runnable pauseOver = new Runnable() {
@@ -104,8 +98,7 @@ public class BlockerService extends AccessibilityService
     };
 
     private boolean scanPending;
-    private long lastAction, retryStart;
-    private int retries;
+    private final BlockPolicy policy = new BlockPolicy();
     private long curtainPausedUntil;
 
 
@@ -238,7 +231,7 @@ public class BlockerService extends AccessibilityService
                 && !pkg.equals(foregroundPkg)) {
             prevFgPkg = foregroundPkg;
             fgEnteredAt = SystemClock.uptimeMillis();
-            if (passPkg != null && !passPkg.equals(pkg)) passPkg = null; // saliste: se acabó el permiso
+            pass.onForeground(pkg); // saliste: se acabó el permiso
             if (!pkg.equals(IG)) igLastScreenWasChat = false;
         }
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !isTransient(pkg)) {
@@ -273,10 +266,10 @@ public class BlockerService extends AccessibilityService
         if (!active() || !watched.contains(pkg) || roast.showing()) return;
 
         // Vídeo compartido: deslizar al siguiente acaba el permiso
-        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED && pkg.equals(passPkg)
-                && passUrl == null && !passRevoked
-                && SystemClock.uptimeMillis() - passGrantedAt > SHARED_GRACE && isNextVideoSwipe(pkg, event)) {
-            passRevoked = true;
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED
+                && pass.revocableBySwipe(pkg, SystemClock.uptimeMillis())
+                && SharedPass.isNextVideoSwipe(pkg, sourceId(event))) {
+            pass.revoke();
             startRoast(pkg);
             return;
         }
@@ -381,7 +374,7 @@ public class BlockerService extends AccessibilityService
                 }
             }
             // Ya no estás en el vídeo compartido: el permiso no sirve para el próximo
-            if (pkg.equals(passPkg)) passPkg = null;
+            pass.onNoShortVideo(pkg);
 
             if (pkg.equals(IG)) updateCurtain(root);
             else curtain.hide();
@@ -467,40 +460,26 @@ public class BlockerService extends AccessibilityService
         if (rule.type == Rules.ID_SEL || rule.type == Rules.TEXT_SEL || rule.type == Rules.TEXT) return false;
         String url = rule.type == Rules.URL ? currentUrl(root, pkg) : null;
 
-        if (pkg.equals(passPkg)) {
-            if (passRevoked) return false;
-            if (passUrl != null) return passUrl.equals(url);
-            return true;
-        }
         long now = SystemClock.uptimeMillis();
-        boolean fromOtherApp = pkg.equals(foregroundPkg) && now - fgEnteredAt < SHARED_ENTRY_WINDOW
-                && prevFgPkg.length() > 0 && !launcherPkgs.contains(prevFgPkg)
-                && !prevFgPkg.equals(getPackageName()) && !isTransient(prevFgPkg);
+        boolean fromOtherApp = pkg.equals(foregroundPkg)
+                && SharedPass.openedFromOtherApp(prevFgPkg, now - fgEnteredAt, launcherPkgs, getPackageName());
         boolean fromIgChat = pkg.equals(IG) && igLastScreenWasChat;
-        if (!fromOtherApp && !fromIgChat) return false;
-
-        passPkg = pkg;
-        passUrl = url;
-        passGrantedAt = now;
-        passRevoked = false;
-        if (toast) {
+        boolean fresh = !pass.isFor(pkg); // el aviso, solo la primera vez
+        if (!pass.allows(pkg, url, fromOtherApp || fromIgChat, now)) return false;
+        if (toast && fresh) {
             notice.show(L.t("Sin Shorts: video someone sent you, allowed. Swiping to the next one is blocked.",
                     "Sin Shorts: vídeo que te han mandado, permitido. Pasar al siguiente está bloqueado."), 2600);
         }
         return true;
     }
 
-    /** ¿Este desplazamiento es pasar al siguiente vídeo (y no, por ejemplo, abrir los comentarios)? */
-    private static boolean isNextVideoSwipe(String pkg, AccessibilityEvent event) {
-        String id = null;
+    private static String sourceId(AccessibilityEvent event) {
         try {
             AccessibilityNodeInfo src = event.getSource();
-            if (src != null) id = src.getViewIdResourceName();
+            if (src != null) return src.getViewIdResourceName();
         } catch (Exception ignored) {
         }
-        if (pkg.equals(IG)) return id != null && id.contains("clips");
-        if (pkg.equals("com.google.android.youtube")) return id != null && id.contains("reel");
-        return true; // TikTok y otras: cualquier deslizamiento es pasar al siguiente
+        return null;
     }
 
     /** Conversación abierta en Instagram: el cuadro para escribir un mensaje está a la vista. */
@@ -558,21 +537,13 @@ public class BlockerService extends AccessibilityService
     }
 
     private void block(Rules.Rule rule) {
-        long now = SystemClock.uptimeMillis();
-        if (now - lastAction < ACTION_COOLDOWN) {
+        BlockPolicy.Action action = policy.next(rule.type == Rules.APP, SystemClock.uptimeMillis());
+        if (action == BlockPolicy.Action.WAIT) {
             scheduleRecheck();
             return;
         }
-        if (now - retryStart > RETRY_WINDOW) {
-            retryStart = now;
-            retries = 0;
-        }
-        retries++;
-        lastAction = now;
-
-        boolean goHome = rule.type == Rules.APP || retries >= BACKS_BEFORE_HOME;
+        boolean goHome = action == BlockPolicy.Action.HOME;
         performGlobalAction(goHome ? GLOBAL_ACTION_HOME : GLOBAL_ACTION_BACK);
-        if (goHome) retries = 0;
 
         countBlock();
         if (toast) {
@@ -587,7 +558,7 @@ public class BlockerService extends AccessibilityService
     private void scheduleRecheck() {
         handler.removeCallbacks(scanTask);
         scanPending = true;
-        handler.postDelayed(scanTask, ACTION_COOLDOWN + 100);
+        handler.postDelayed(scanTask, BlockPolicy.COOLDOWN + 100);
     }
 
     private void countBlock() {
@@ -621,7 +592,7 @@ public class BlockerService extends AccessibilityService
                 endRoast();
             }
         });
-        lastAction = SystemClock.uptimeMillis();
+        policy.acted(SystemClock.uptimeMillis());
         countBlock();
         handler.removeCallbacks(navigateHome);
         handler.post(navigateHome);
@@ -630,7 +601,7 @@ public class BlockerService extends AccessibilityService
     private void endRoast() {
         handler.removeCallbacks(navigateHome);
         roast.hide();
-        passPkg = null;
+        pass.clear();
         igLastScreenWasChat = false;
         handler.removeCallbacks(scanTask);
         scanPending = true;
@@ -891,8 +862,7 @@ public class BlockerService extends AccessibilityService
 
     /** Paquetes que aparecen por encima sin que hayas cambiado de app. */
     private boolean isTransient(String pkg) {
-        return pkg.equals(getPackageName()) || pkg.equals("com.android.systemui")
-                || pkg.contains("inputmethod") || pkg.contains("keyboard");
+        return SharedPass.isTransient(pkg, getPackageName());
     }
 
     /**
