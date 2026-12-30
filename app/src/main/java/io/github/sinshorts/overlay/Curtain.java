@@ -1,5 +1,6 @@
-package io.github.sinshorts;
+package io.github.sinshorts.overlay;
 
+import io.github.sinshorts.core.L;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -20,11 +21,11 @@ import android.widget.TextView;
  * Explorar de Instagram) y bloquea el scroll ahí, dejando libre el resto de la pantalla.
  * Usa la capa propia de los servicios de accesibilidad, así que no necesita permisos extra.
  */
-final class Curtain {
+public final class Curtain {
 
-    static final int NONE = 0, HOME_FEED = 1, EXPLORE = 2;
+    public static final int NONE = 0, HOME_FEED = 1, EXPLORE = 2;
 
-    interface Actions {
+    public interface Actions {
         void openFollowingFeed();
 
         void openSearch();
@@ -60,17 +61,17 @@ final class Curtain {
 
     private final Rect bounds = new Rect();
 
-    Curtain(AccessibilityService service, Actions actions) {
+    public Curtain(AccessibilityService service, Actions actions) {
         this.service = service;
         this.actions = actions;
         this.wm = (WindowManager) service.getSystemService(Context.WINDOW_SERVICE);
     }
 
-    int mode() {
+    public int mode() {
         return mode;
     }
 
-    void show(int newMode, Rect r) {
+    public void show(int newMode, Rect r) {
         if (view != null && mode == newMode) {
             if (!bounds.equals(r)) {
                 bounds.set(r);
@@ -98,7 +99,7 @@ final class Curtain {
     private View shieldView;
     private final Rect shieldRect = new Rect();
 
-    void setShield(Rect r) {
+    public void setShield(Rect r) {
         if (hotspotTouchActive) return;
         if (r == null || r.height() <= 0) {
             removeShield();
@@ -199,7 +200,7 @@ final class Curtain {
     }
 
     /** Coloca (o recoloca) las zonas táctiles. No hace nada si no han cambiado. */
-    void setHotspots(java.util.List<Rect> rects) {
+    public void setHotspots(java.util.List<Rect> rects) {
         if (hotspotTouchActive) return; // no tocar mientras tienes el dedo encima
         if (rects.equals(hotspotRects)) return;
         removeHotspots();
@@ -239,7 +240,7 @@ final class Curtain {
         }
     }
 
-    void removeHotspots() {
+    public void removeHotspots() {
         hotspotTouchActive = false;
         for (View v : hotspotViews) {
             try {
@@ -252,7 +253,7 @@ final class Curtain {
     }
 
     /** Quita solo la cortina visible; las zonas táctiles siguen hasta que levantes el dedo. */
-    void hideKeepingHotspots() {
+    public void hideKeepingHotspots() {
         boolean keep = hotspotTouchActive;
         removeShield();
         if (view != null) {
@@ -267,7 +268,7 @@ final class Curtain {
         if (!keep) removeHotspots();
     }
 
-    void hide() {
+    public void hide() {
         removeShield();
         removeHotspots();
         if (view != null) {

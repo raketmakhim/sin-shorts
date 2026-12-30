@@ -1,5 +1,13 @@
 package io.github.sinshorts;
 
+import io.github.sinshorts.core.Diagnostics;
+import io.github.sinshorts.core.L;
+import io.github.sinshorts.core.Pause;
+import io.github.sinshorts.core.Rules;
+import io.github.sinshorts.overlay.Curtain;
+import io.github.sinshorts.overlay.Notice;
+import io.github.sinshorts.overlay.Roast;
+import io.github.sinshorts.overlay.TabCover;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
 import android.content.SharedPreferences;

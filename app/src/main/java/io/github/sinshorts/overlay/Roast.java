@@ -1,5 +1,6 @@
-package io.github.sinshorts;
+package io.github.sinshorts.overlay;
 
+import io.github.sinshorts.R;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.graphics.PixelFormat;
@@ -19,7 +20,7 @@ import android.widget.TextView;
  * Full-screen telling-off shown when you swipe past a video someone sent you.
  * Plays res/raw/roast.ogg on the media stream; swap that file to change the clip.
  */
-final class Roast {
+public final class Roast {
 
     private static final long MIN_MS = 2500;   // leaves time to get back to the home tab behind it
     private static final long MAX_MS = 12000;  // never cover the screen for longer than this
@@ -42,18 +43,18 @@ final class Roast {
         }
     };
 
-    Roast(AccessibilityService service) {
+    public Roast(AccessibilityService service) {
         this.service = service;
         this.wm = (WindowManager) service.getSystemService(Context.WINDOW_SERVICE);
         this.audio = (AudioManager) service.getSystemService(Context.AUDIO_SERVICE);
     }
 
-    boolean showing() {
+    public boolean showing() {
         return view != null;
     }
 
     /** Returns false if the overlay could not be drawn. */
-    boolean show(Runnable done) {
+    public boolean show(Runnable done) {
         if (view != null) return true;
         LinearLayout box = new LinearLayout(service);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -113,7 +114,7 @@ final class Roast {
         }
     }
 
-    void hide() {
+    public void hide() {
         handler.removeCallbacks(finish);
         onDone = null;
         if (player != null) {

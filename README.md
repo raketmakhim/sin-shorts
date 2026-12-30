@@ -64,7 +64,7 @@ package[,package2] | type:value
 
 Example: `com.google.android.youtube | id:reel_recycler`
 
-The built-in rules live in `app/src/main/java/io/github/sinshorts/Rules.java`.
+The built-in rules live in `app/src/main/java/io/github/sinshorts/core/Rules.java`.
 
 ## Build
 
@@ -88,12 +88,10 @@ app/src/main/
   AndroidManifest.xml
   java/io/github/sinshorts/
     BlockerService.java      accessibility service: detects and exits
-    Rules.java               built-in rules and rule format
-    Curtain.java             overlay over Instagram's feed
     MainActivity.java        settings screen
-    OnboardingActivity.java  setup guide
-    L.java                   app language (English / Spanish)
-    Diagnostics.java         diagnostic-mode captures
+    core/                    rules, pause, language (English / Spanish), diagnostic captures
+    overlay/                 curtain over Instagram's feed, tab cover, notices
+    ui/                      setup guide, pause screen, shared widgets
   res/xml/accessibility_service.xml
 ```
 

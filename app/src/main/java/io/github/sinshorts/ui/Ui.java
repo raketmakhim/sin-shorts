@@ -1,4 +1,4 @@
-package io.github.sinshorts;
+package io.github.sinshorts.ui;
 
 import android.app.Activity;
 import android.content.res.Configuration;

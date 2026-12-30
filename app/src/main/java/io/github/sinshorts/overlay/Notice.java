@@ -1,4 +1,4 @@
-package io.github.sinshorts;
+package io.github.sinshorts.overlay;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
@@ -19,7 +19,7 @@ import android.widget.TextView;
  * Drawn on the accessibility overlay layer instead of a Toast, because recent
  * Android versions may hide Toasts posted by apps running in the background.
  */
-final class Notice {
+public final class Notice {
 
     private final AccessibilityService service;
     private final WindowManager wm;
@@ -33,12 +33,12 @@ final class Notice {
         }
     };
 
-    Notice(AccessibilityService service) {
+    public Notice(AccessibilityService service) {
         this.service = service;
         this.wm = (WindowManager) service.getSystemService(Context.WINDOW_SERVICE);
     }
 
-    void show(String text, long durationMs) {
+    public void show(String text, long durationMs) {
         handler.removeCallbacks(hideTask);
         removeNow();
         boolean dark = (service.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
@@ -114,7 +114,7 @@ final class Notice {
         }
     }
 
-    void destroy() {
+    public void destroy() {
         handler.removeCallbacksAndMessages(null);
         removeNow();
     }
