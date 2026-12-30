@@ -35,6 +35,8 @@ public final class Rules {
     public static final String KEY_COUNT = "count";
     public static final String KEY_COUNT_DAY = "count_day";
     public static final String KEY_TOTAL = "total";
+    /** How the day of the daily block count is saved. */
+    public static final String COUNT_DAY_FORMAT = "yyyy-MM-dd";
     /** Categorías especiales: no son reglas de «salir», sino cortinas sobre una zona de Instagram. */
     public static final String KEY_IG_FOLLOWING = "cat_ig_following";
     public static final String KEY_IG_EXPLORE = "cat_ig_explore";
@@ -42,7 +44,7 @@ public final class Rules {
     public static final String KEY_SHARED = "allow_shared";
     public static final String INSTAGRAM = "com.instagram.android";
 
-    public static final int ID = 0, ID_SEL = 1, TEXT = 2, TEXT_SEL = 3, URL = 4, APP = 5;
+    public static final int ID = 0, ID_SELECTED = 1, TEXT = 2, TEXT_SELECTED = 3, URL = 4, APP = 5;
 
     /** A category the user can switch on or off. Texts in English and Spanish. */
     public static final class Category {
@@ -179,13 +181,13 @@ public final class Rules {
 
         int type;
         if (kind.equals("id")) type = ID;
-        else if (kind.equals("idsel")) type = ID_SEL;
+        else if (kind.equals("idsel")) type = ID_SELECTED;
         else if (kind.equals("text")) type = TEXT;
-        else if (kind.equals("textsel")) type = TEXT_SEL;
+        else if (kind.equals("textsel")) type = TEXT_SELECTED;
         else if (kind.equals("url")) type = URL;
         else return null;
 
-        if (type == TEXT || type == TEXT_SEL || type == URL) {
+        if (type == TEXT || type == TEXT_SELECTED || type == URL) {
             value = value.toLowerCase(Locale.ROOT);
         }
         return new Rule(pkgs, type, value, line);

@@ -1,18 +1,12 @@
-package io.github.sinshorts.blocker;
-
-import static io.github.sinshorts.core.Nodes.*;
+package io.github.sinshorts.blocker.instagram;
 
 import android.accessibilityservice.AccessibilityService;
-import android.content.Context;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.view.accessibility.AccessibilityWindowInfo;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -20,10 +14,11 @@ import java.util.Set;
 import java.util.function.LongConsumer;
 
 import io.github.sinshorts.R;
-import io.github.sinshorts.core.DiagnosticLog;
+import io.github.sinshorts.blocker.ScreenDiagnostics;
 import io.github.sinshorts.core.Language;
-import io.github.sinshorts.core.Rules;
 import io.github.sinshorts.overlay.PopupMessage;
+
+import static io.github.sinshorts.core.Nodes.*;
 
 /** The "Open Following" button: taps the Instagram logo, then "Following" in its menu. */
 public final class FollowingFeed {
@@ -38,11 +33,23 @@ public final class FollowingFeed {
             "Favoritos", "Favorites", "Favoris", "Favoriten", "Preferiti", "Favorieten",
     };
 
-    private static final long MENU_FIRST_CHECK = 120;  // ms: the soonest the menu usually starts to show
-    private static final long MENU_CHECK_EVERY = 70;   // ms between checks
-    private static final long TAP_RESULT_WAIT = 350;   // ms to see whether the tap closed the menu
-    private static final long LOGO_RETRY_AFTER = 1100; // ms with no menu before tapping the logo again
+    private static final int HEADER_DESCRIBE_LIMIT = 30;  // elements listed in a failure report...
+    private static final int HEADER_SEARCH_MAX_NODES = 200;  // screen elements searched for the logo
+    private static final int LOGO_MISSING_DESCRIBE_LIMIT = 40;  // ...when the logo isn't found
     private static final int MAX_OPTION_TAPS = 3;
+    private static final int NO_HEADER_DESCRIBE_LIMIT = 60;  // ...when the header isn't found
+
+    private static final long COVER_PAUSE_TO_OPEN = 4500;  // ms without the cover while the menu is used
+    private static final long COVER_PAUSE_WHEN_DONE = 1500;  // ms without the cover while the feed changes
+    private static final long HEADER_RETRY_DELAY = 700;  // ms for the header to come back after tapping Home
+    private static final long LOGO_HINT_POPUP_TIME = 3500; // ms the "tap the logo" message stays up
+    private static final long LOGO_RETRY_AFTER = 1100; // ms with no menu before tapping the logo again
+    private static final long LOGO_TAP_DELAY = 50;  // ms for the cover to go before tapping the logo
+    private static final long MENU_CHECK_EVERY = 70;   // ms between checks
+    private static final long MENU_FIRST_CHECK = 120;  // ms: the soonest the menu usually starts to show
+    private static final long MENU_GIVE_UP_AFTER = 3200;  // ms before reporting that it failed
+    private static final long TAP_DURATION = 60;  // ms the virtual finger stays down
+    private static final long TAP_RESULT_WAIT = 350;   // ms to see whether the tap closed the menu
 
     // How wide the logo can be, as a share of the header's width
     private static final double MIN_LOGO_WIDTH_FRACTION = 0.15;
@@ -50,14 +57,14 @@ public final class FollowingFeed {
 
     private final AccessibilityService service;
     private final Handler handler;
-    private final PopupMessage notice;
-    private final LongConsumer pauseCurtain; // hides the curtain for that many ms
+    private final PopupMessage popup;
+    private final LongConsumer pauseFeedCover; // hides the cover for that many ms
 
-    public FollowingFeed(AccessibilityService service, Handler handler, PopupMessage notice, LongConsumer pauseCurtain) {
+    public FollowingFeed(AccessibilityService service, Handler handler, PopupMessage popup, LongConsumer pauseFeedCover) {
         this.service = service;
         this.handler = handler;
-        this.notice = notice;
-        this.pauseCurtain = pauseCurtain;
+        this.popup = popup;
+        this.pauseFeedCover = pauseFeedCover;
     }
 
     public void open() {
@@ -68,10 +75,10 @@ public final class FollowingFeed {
             }
         };
 
-        // The logo's menu opens right over the feed, so take the curtain away first (for 4.5 s)
-        pauseCurtain.accept(4500);
+        // The logo's menu opens right over the feed, so take the cover away first
+        pauseFeedCover.accept(COVER_PAUSE_TO_OPEN);
 
-        handler.postDelayed(tapTheLogo, 50);
+        handler.postDelayed(tapTheLogo, LOGO_TAP_DELAY);
     }
 
     /** Is the logo's menu open? Both "Following" and "Favorites" are on screen. */
@@ -88,18 +95,24 @@ public final class FollowingFeed {
         Rect headerBounds = boundsOf(header);
         AccessibilityNodeInfo byName = null, byId = null, widest = null;
         int widestWidth = 0;
-        for (AccessibilityNodeInfo element : walk(header, 200)) {
+        for (AccessibilityNodeInfo element : walk(header, HEADER_SEARCH_MAX_NODES)) {
             // The header itself and hidden things can't be the logo
-            if (element == header || !element.isVisibleToUser()) continue;
+            if (element == header || !element.isVisibleToUser()) {
+                continue;
+            }
 
             // Guess 1: it says "Instagram" in its spoken label or visible text (a missing one reads "null")
             String words = element.getContentDescription() + " " + element.getText();
             boolean saysInstagram = words.toLowerCase(Locale.ROOT).contains("instagram");
-            if (byName == null && saysInstagram) byName = element;
+            if (byName == null && saysInstagram) {
+                byName = element;
+            }
 
             // Guess 2: its internal ID has "logo" in it
             String id = element.getViewIdResourceName();
-            if (byId == null && id != null && id.contains("logo")) byId = element;
+            if (byId == null && id != null && id.contains("logo")) {
+                byId = element;
+            }
 
             // Guess 3: the widest item that fits in the header without filling it
             Rect bounds = boundsOf(element);
@@ -116,15 +129,21 @@ public final class FollowingFeed {
             }
         }
         // Return the most trustworthy guess we found
-        if (byName != null) return byName; // best: it says "Instagram"
-        if (byId != null) return byId;     // next best: "logo" in its ID
+        if (byName != null) {  // best: it says "Instagram"
+            return byName;
+        }
+        if (byId != null) {  // next best: "logo" in its ID
+            return byId;
+        }
         return widest;                     // last resort: goes by size (null if nothing fitted)
     }
 
     /** Finds the Instagram logo on the home feed, taps it, then looks for "Following" in its menu. */
     private void tapLogo(boolean firstTry) {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
-        if (root == null) return;
+        if (root == null) {
+            return;
+        }
 
         // ---- 1. Find the header
 
@@ -140,11 +159,11 @@ public final class FollowingFeed {
                         tapLogo(false);
                     }
                 };
-                handler.postDelayed(tryAgain, 700);
+                handler.postDelayed(tryAgain, HEADER_RETRY_DELAY);
                 return;
             }
 
-            reportFailure(text(R.string.block_header_main_feed_action) + describe(root, 60));
+            reportFailure(text(R.string.block_header_main_feed_action) + ScreenDiagnostics.describe(root, NO_HEADER_DESCRIBE_LIMIT));
             return;
         }
 
@@ -152,7 +171,7 @@ public final class FollowingFeed {
 
         AccessibilityNodeInfo logo = findLogo(header);
         if (logo == null) {
-            reportFailure(text(R.string.block_logo_not_found_in) + describe(header, 40));
+            reportFailure(text(R.string.block_logo_not_found_in) + ScreenDiagnostics.describe(header, LOGO_MISSING_DESCRIBE_LIMIT));
             return;
         }
 
@@ -171,7 +190,7 @@ public final class FollowingFeed {
 
         // ---- 4. Look for "Following" in the menu that opens
 
-        String headerInfo = text(R.string.block_logo_tapped) + describeElement(logo) + "\n" + describe(header, 30);
+        String headerInfo = text(R.string.block_logo_tapped) + ScreenDiagnostics.describeElement(logo) + "\n" + ScreenDiagnostics.describe(header, HEADER_DESCRIBE_LIMIT);
         MenuAttempt attempt = new MenuAttempt(before, headerInfo, boundsOf(logo));
         handler.postDelayed(attempt, MENU_FIRST_CHECK);
     }
@@ -186,13 +205,19 @@ public final class FollowingFeed {
 
                 // Android's search also returns partial matches, so each result is checked below
                 List<AccessibilityNodeInfo> matches = root.findAccessibilityNodeInfosByText(label);
-                if (matches == null) continue;
+                if (matches == null) {
+                    continue;
+                }
 
                 for (AccessibilityNodeInfo match : matches) {
                     // Empty or hidden results don't count
-                    if (match == null || !match.isVisibleToUser()) continue;
+                    if (match == null || !match.isVisibleToUser()) {
+                        continue;
+                    }
 
-                    if (reads(match, label)) found.add(match);
+                    if (reads(match, label)) {
+                        found.add(match);
+                    }
                 }
             }
         }
@@ -206,7 +231,9 @@ public final class FollowingFeed {
         if (text == null) {
             text = element.getContentDescription();
         }
-        if (text == null) return false;
+        if (text == null) {
+            return false;
+        }
 
         String actual = text.toString().trim().toLowerCase(Locale.ROOT);
         String wanted = label.toLowerCase(Locale.ROOT);
@@ -223,8 +250,10 @@ public final class FollowingFeed {
 
         // First: tap the middle of it like a finger, if it takes up any space on screen
         if (!bounds.isEmpty()) {
-            boolean tapped = tap(service, bounds.centerX(), bounds.centerY(), 60);
-            if (tapped) return true;
+            boolean tapped = tap(service, bounds.centerX(), bounds.centerY(), TAP_DURATION);
+            if (tapped) {
+                return true;
+            }
         }
 
         // Otherwise: ask Android to click it
@@ -239,76 +268,12 @@ public final class FollowingFeed {
 
     /** Saves what was on screen, to show in the app's diagnostics, and asks you to do it by hand. */
     private void reportFailure(String details) {
-        String stamp = new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date());
-        service.getSharedPreferences(DiagnosticLog.PREFS, Context.MODE_PRIVATE).edit()
-                .putString(DiagnosticLog.FOLLOWING_DEBUG, stamp + "\n" + details)
-                .putLong(DiagnosticLog.FOLLOWING_DEBUG + DiagnosticLog.TIME_SUFFIX, System.currentTimeMillis())
-                .apply();
+        ScreenDiagnostics.saveFollowingFailure(service, details);
         showHint();
     }
 
     private void showHint() {
-        notice.show(text(R.string.block_tap_the_instagram_logo), 3500);
-    }
-
-    private String describeWindows() {
-        StringBuilder out = new StringBuilder();
-        try {
-            for (AccessibilityWindowInfo window : service.getWindows()) {
-                AccessibilityNodeInfo root = window.getRoot();
-
-                // The app that owns this window, or "?" if Android won't say
-                String pkg = "?";
-                if (root != null && root.getPackageName() != null) {
-                    pkg = root.getPackageName().toString();
-                }
-
-                out.append(text(R.string.block_window_type)).append(window.getType()).append(' ')
-                        .append(pkg).append('\n');
-                if (Rules.INSTAGRAM.equals(pkg)) out.append(describe(root, 25));
-            }
-        } catch (Exception e) {
-            out.append(text(R.string.block_couldnt_read_the_windows));
-        }
-        return out.toString();
-    }
-
-    private static String describe(AccessibilityNodeInfo root, int max) {
-        StringBuilder out = new StringBuilder();
-        int count = 0;
-        for (AccessibilityNodeInfo element : walk(root, Integer.MAX_VALUE)) {
-            if (!element.isVisibleToUser()) continue;
-            out.append("  ").append(describeElement(element)).append('\n');
-            if (++count >= max) break;
-        }
-        return out.toString();
-    }
-
-    private static String describeElement(AccessibilityNodeInfo element) {
-        String id = shortId(element);
-        if (id == null) id = "-";
-
-        CharSequence className = element.getClassName();
-
-        // Just the last part of the name: "android.widget.Button" becomes "Button"
-        String type = "?";
-        if (className != null) {
-            String fullName = className.toString();
-            type = fullName.substring(fullName.lastIndexOf('.') + 1);
-        }
-
-        StringBuilder out = new StringBuilder();
-        out.append(id).append(" [").append(type).append("] ");
-
-        // Add whichever details this element has
-        if (element.getContentDescription() != null) out.append("desc«").append(element.getContentDescription()).append("» ");
-        if (element.getText() != null) out.append("text«").append(element.getText()).append("» ");
-        if (element.isClickable()) out.append("clic ");
-        if (element.isSelected()) out.append("sel ");
-
-        Rect bounds = boundsOf(element);
-        out.append(bounds.left).append(',').append(bounds.top).append('-').append(bounds.right).append(',').append(bounds.bottom);
-        return out.toString();
+        popup.show(text(R.string.block_tap_the_instagram_logo), LOGO_HINT_POPUP_TIME);
     }
 
     /**
@@ -339,7 +304,7 @@ public final class FollowingFeed {
             if (taps > 0) {
                 // Already tapped "Following": has the menu closed?
                 if (!isMenuOpen()) {
-                    pauseCurtain.accept(1500);
+                    pauseFeedCover.accept(COVER_PAUSE_WHEN_DONE);
                     return;
                 }
                 if (now - lastTapAt < TAP_RESULT_WAIT) {
@@ -356,31 +321,37 @@ public final class FollowingFeed {
                 option = firstOption();
             }
 
-            if (option != null) tapWhenStill(option, now);
+            if (option != null) {
+                tapWhenStill(option, now);
+            }
 
             // The menu never opened, so tap the logo again (only once)
             boolean menuNeverOpened = option == null && taps == 0 && now - started > LOGO_RETRY_AFTER;
             if (menuNeverOpened && !logoRetried && !logo.isEmpty()) {
                 logoRetried = true;
-                tap(service, logo.centerX(), logo.centerY(), 60);
+                tap(service, logo.centerX(), logo.centerY(), TAP_DURATION);
             }
 
-            if (now - started < 3200) {
+            if (now - started < MENU_GIVE_UP_AFTER) {
                 handler.postDelayed(this, MENU_CHECK_EVERY);
                 return;
             }
             reportFailure(text(R.string.block_following_didnt_open_after) + taps + ").\n"
-                    + headerInfo + text(R.string.block_windows) + describeWindows());
+                    + headerInfo + text(R.string.block_windows) + ScreenDiagnostics.describeWindows(service));
         }
 
         /** The "Following" that appeared after tapping the logo (the one in the menu). */
         private AccessibilityNodeInfo findMenuOption() {
             List<AccessibilityNodeInfo> options = labelled(FOLLOWING_LABELS);
             for (AccessibilityNodeInfo option : options) {
-                if (!before.contains(boundsKey(option))) return option;
+                if (!before.contains(boundsKey(option))) {
+                    return option;
+                }
             }
             // Instagram may reuse the menu from before: if "Favorites" shows too, this is the menu
-            if (!options.isEmpty() && !labelled(FAVORITES_LABELS).isEmpty()) return options.get(0);
+            if (!options.isEmpty() && !labelled(FAVORITES_LABELS).isEmpty()) {
+                return options.get(0);
+            }
             return null;
         }
 
@@ -388,7 +359,9 @@ public final class FollowingFeed {
         private AccessibilityNodeInfo firstOption() {
             List<AccessibilityNodeInfo> options = labelled(FOLLOWING_LABELS);
 
-            if (options.isEmpty()) return null;
+            if (options.isEmpty()) {
+                return null;
+            }
             return options.get(0);
         }
 
@@ -398,12 +371,17 @@ public final class FollowingFeed {
             boolean isStill = key.equals(lastBoundsKey);
             lastBoundsKey = key;
 
-            if (!isStill || taps >= MAX_OPTION_TAPS) return;
+            if (!isStill || taps >= MAX_OPTION_TAPS) {
+                return;
+            }
 
             // First try: tap like a finger. Later tries: ask Android to click it first
             boolean done;
-            if (taps == 0) done = tapElement(option);
-            else done = click(option) || tapElement(option);
+            if (taps == 0) {
+                done = tapElement(option);
+            } else {
+                done = click(option) || tapElement(option);
+            }
 
             if (done) {
                 taps++;

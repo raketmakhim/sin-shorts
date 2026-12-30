@@ -384,7 +384,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
     private void refreshCount() {
         if (countText == null) return;
-        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date());
+        String today = new SimpleDateFormat(Rules.COUNT_DAY_FORMAT, Locale.ROOT).format(new Date());
         int c = today.equals(prefs.getString(Rules.KEY_COUNT_DAY, "")) ? prefs.getInt(Rules.KEY_COUNT, 0) : 0;
         int total = prefs.getInt(Rules.KEY_TOTAL, 0);
         countText.setText(getString(R.string.main_blocked_counts, c, total));
