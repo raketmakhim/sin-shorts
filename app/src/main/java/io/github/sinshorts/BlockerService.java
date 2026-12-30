@@ -91,7 +91,7 @@ public class BlockerService extends AccessibilityService
         @Override
         public void run() {
             if (active() && watched.contains(foregroundPkg)) {
-                notice.show(Language.t("Sin Shorts: blocking is back on", "Sin Shorts: el bloqueo vuelve a estar activo"), 2200);
+                notice.show(text(R.string.block_sin_shorts_blocking_is), 2200);
                 scan();
             }
         }
@@ -205,6 +205,11 @@ public class BlockerService extends AccessibilityService
         toast = prefs.getBoolean(Rules.KEY_TOAST, true);
         diag = prefs.getBoolean(Rules.KEY_DIAG, false);
         if (curtain != null && (!active() || (!igFollowing && !igExplore))) curtain.hide();
+    }
+
+    /** Texto en el idioma elegido en la app, no en el del teléfono. */
+    private String text(int id) {
+        return Language.text(this, id);
     }
 
     /** Bloqueo en marcha: no está en pausa. */
@@ -467,8 +472,7 @@ public class BlockerService extends AccessibilityService
         boolean fresh = !pass.isFor(pkg); // el aviso, solo la primera vez
         if (!pass.allows(pkg, url, fromOtherApp || fromIgChat, now)) return false;
         if (toast && fresh) {
-            notice.show(Language.t("Sin Shorts: video someone sent you, allowed. Swiping to the next one is blocked.",
-                    "Sin Shorts: vídeo que te han mandado, permitido. Pasar al siguiente está bloqueado."), 2600);
+            notice.show(text(R.string.block_sin_shorts_video_someone), 2600);
         }
         return true;
     }
@@ -548,8 +552,8 @@ public class BlockerService extends AccessibilityService
         countBlock();
         if (toast) {
             notice.show(goHome && rule.type == Rules.APP
-                    ? Language.t("Sin Shorts: app blocked", "Sin Shorts: app bloqueada")
-                    : Language.t("Sin Shorts: short video blocked", "Sin Shorts: vídeo corto bloqueado"), 1800);
+                    ? text(R.string.block_sin_shorts_app_blocked)
+                    : text(R.string.block_sin_shorts_short_video), 1800);
         }
         scheduleRecheck();
     }
@@ -1166,13 +1170,13 @@ public class BlockerService extends AccessibilityService
                 }, 700);
                 return;
             }
-            recordDebug(Language.t("Header main_feed_action_bar not found.\n", "No se encontró la cabecera main_feed_action_bar.\n") + describe(root, 60));
+            recordDebug(text(R.string.block_header_main_feed_action) + describe(root, 60));
             manualFollowingHint();
             return;
         }
         AccessibilityNodeInfo logo = findLogo(header);
         if (logo == null) {
-            recordDebug(Language.t("Logo not found in the header.\n", "No se encontró el logo en la cabecera.\n") + describe(header, 40));
+            recordDebug(text(R.string.block_logo_not_found_in) + describe(header, 40));
             manualFollowingHint();
             return;
         }
@@ -1182,7 +1186,7 @@ public class BlockerService extends AccessibilityService
             manualFollowingHint();
             return;
         }
-        final String headerInfo = Language.t("Logo tapped: ", "Logo tocado: ") + nodeLine(logo) + "\n" + describe(header, 30);
+        final String headerInfo = text(R.string.block_logo_tapped) + nodeLine(logo) + "\n" + describe(header, 30);
         MenuAttempt m = new MenuAttempt();
         m.deadline = SystemClock.uptimeMillis() + 3200;
         m.started = SystemClock.uptimeMillis();
@@ -1253,9 +1257,8 @@ public class BlockerService extends AccessibilityService
                     retry();
                     return;
                 }
-                recordDebug(Language.t("“Following” didn’t open after tapping the logo (taps on the option: ",
-                        "No se abrió «Siguiendo» tras tocar el logo (toques en la opción: ") + m.taps + ").\n"
-                        + m.headerInfo + Language.t("\nWindows:\n", "\nVentanas:\n") + describeWindows());
+                recordDebug(text(R.string.block_following_didnt_open_after) + m.taps + ").\n"
+                        + m.headerInfo + text(R.string.block_windows) + describeWindows());
                 manualFollowingHint();
             }
 
@@ -1454,14 +1457,14 @@ public class BlockerService extends AccessibilityService
         try {
             for (AccessibilityWindowInfo w : getWindows()) {
                 AccessibilityNodeInfo r = w.getRoot();
-                sb.append(Language.t("· window type ", "· ventana tipo ")).append(w.getType()).append(' ')
+                sb.append(text(R.string.block_window_type)).append(w.getType()).append(' ')
                         .append(r != null && r.getPackageName() != null ? r.getPackageName() : "?").append('\n');
                 if (r != null && r.getPackageName() != null && IG.equals(r.getPackageName().toString())) {
                     sb.append(describe(r, 25));
                 }
             }
         } catch (Exception e) {
-            sb.append(Language.t("(couldn’t read the windows)\n", "(no se pudieron leer las ventanas)\n"));
+            sb.append(text(R.string.block_couldnt_read_the_windows));
         }
         return sb.toString();
     }
@@ -1486,8 +1489,7 @@ public class BlockerService extends AccessibilityService
     }
 
     private void manualFollowingHint() {
-        notice.show(Language.t("Tap the Instagram logo at the top and choose “Following”",
-                "Toca el logo de Instagram arriba y elige «Siguiendo»"), 3500);
+        notice.show(text(R.string.block_tap_the_instagram_logo), 3500);
     }
 
     /** Botón «Buscar» de la cortina de Explorar: abre la barra de búsqueda. */
@@ -1499,7 +1501,7 @@ public class BlockerService extends AccessibilityService
         if (field == null) field = visible(root, "explore_action_bar");
         pauseCurtain(1500);
         if (field == null || !click(field)) {
-            notice.show(Language.t("Tap the search bar at the top", "Toca la barra de búsqueda de arriba"), 2500);
+            notice.show(text(R.string.block_tap_the_search_bar), 2500);
         }
     }
 
@@ -1542,7 +1544,7 @@ public class BlockerService extends AccessibilityService
                     CharSequence t = n.getText();
                     String label = d != null ? d.toString() : (t != null ? t.toString() : "");
                     if (label.length() > 40) label = label.substring(0, 40) + "…";
-                    selected.add((shortId != null ? shortId : Language.t("(no id)", "(sin id)")) + (label.length() > 0 ? "  «" + label + "»" : ""));
+                    selected.add((shortId != null ? shortId : text(R.string.block_no_id)) + (label.length() > 0 ? "  «" + label + "»" : ""));
                 }
                 for (int i = 0; i < n.getChildCount(); i++) {
                     AccessibilityNodeInfo c = n.getChild(i);
@@ -1556,10 +1558,10 @@ public class BlockerService extends AccessibilityService
         sb.append(new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()))
                 .append("  ·  ").append(ids.size()).append(" IDs\n");
         if (!selected.isEmpty()) {
-            sb.append(Language.t("Selected (active tab):\n", "Seleccionado (pestaña activa):\n"));
+            sb.append(text(R.string.block_selected_active_tab));
             for (String s : selected) sb.append("  ").append(s).append('\n');
         }
-        sb.append(Language.t("Visible IDs:\n", "IDs visibles:\n"));
+        sb.append(text(R.string.block_visible_ids));
         for (String s : ids) sb.append("  ").append(s).append('\n');
 
         getSharedPreferences(DiagnosticLog.PREFS, MODE_PRIVATE).edit()

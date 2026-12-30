@@ -1,5 +1,7 @@
 package io.github.sinshorts.core;
 
+import io.github.sinshorts.R;
+import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.ArrayList;
@@ -47,29 +49,23 @@ public final class Rules {
         public final String key;
         public final boolean defaultOn;
         public final String[] rules;
-        private final String titleEn, subtitleEn, titleEs, subtitleEs;
+        private final int title, subtitle;
 
-        Category(String key, String[] text, boolean defaultOn, String... rules) {
+        Category(String key, int title, int subtitle, boolean defaultOn, String... rules) {
             this.key = key;
-            this.titleEn = text[0];
-            this.subtitleEn = text[1];
-            this.titleEs = text[2];
-            this.subtitleEs = text[3];
+            this.title = title;
+            this.subtitle = subtitle;
             this.defaultOn = defaultOn;
             this.rules = rules;
         }
 
-        public String title() {
-            return Language.t(titleEn, titleEs);
+        public String title(Context c) {
+            return c.getString(title);
         }
 
-        public String subtitle() {
-            return Language.t(subtitleEn, subtitleEs);
+        public String subtitle(Context c) {
+            return c.getString(subtitle);
         }
-    }
-
-    private static String[] tx(String titleEn, String subtitleEn, String titleEs, String subtitleEs) {
-        return new String[]{titleEn, subtitleEn, titleEs, subtitleEs};
     }
 
     private static final String YT = "com.google.android.youtube";
@@ -78,69 +74,37 @@ public final class Rules {
             "com.android.chrome,com.chrome.beta,org.mozilla.firefox,com.brave.browser,com.microsoft.emmx,com.duckduckgo.mobile.android";
 
     public static final Category[] CATEGORIES = {
-            new Category("cat_youtube", tx(
-                    "YouTube Shorts",
-                    "The Shorts tab and Shorts opened from home or search. Regular videos keep working.",
-                    "YouTube Shorts",
-                    "Pestaña Shorts y Shorts abiertos desde el inicio o la búsqueda. Los vídeos normales siguen funcionando."),
+            new Category("cat_youtube", R.string.rules_youtube_title, R.string.rules_youtube_body,
                     true,
                     YT + " | id:reel_recycler",
                     YT + " | id:reel_watch_player",
                     YT + " | id:reel_progress_bar",
                     YT + " | id:reel_watch_fragment_root",
                     YT + " | id:shorts_player"),
-            new Category("cat_instagram", tx(
-                    "Instagram Reels",
-                    "The Reels tab and the Reels viewer. Feed, stories and messages keep working.",
-                    "Instagram Reels",
-                    "Pestaña Reels y el visor de Reels. Feed, historias y mensajes siguen funcionando."),
+            new Category("cat_instagram", R.string.rules_instagram_title, R.string.rules_instagram_body,
                     true,
                     IG + " | idsel:clips_tab",
                     IG + " | id:clips_viewer_view_pager",
                     IG + " | id:clips_viewer"),
-            new Category(Rules.KEY_IG_FOLLOWING, tx(
-                    "Instagram: posts from people you follow only",
-                    "Covers the home feed, which mixes in endless suggestions, and takes you to “Following”. Stories and messages stay at the top.",
-                    "Instagram: solo publicaciones de seguidos",
-                    "Tapa el feed de inicio, que mezcla sugerencias sin fin, y te lleva a «Siguiendo». Historias y mensajes siguen arriba."),
+            new Category(Rules.KEY_IG_FOLLOWING, R.string.rules_ig_following_title, R.string.rules_ig_following_body,
                     false),
-            new Category(Rules.KEY_IG_EXPLORE, tx(
-                    "Instagram: cover Explore",
-                    "Covers the Explore grid. Searching for people keeps working.",
-                    "Instagram: tapar Explorar",
-                    "Tapa la cuadrícula de Explorar. Buscar personas sigue funcionando."),
+            new Category(Rules.KEY_IG_EXPLORE, R.string.rules_ig_explore_title, R.string.rules_ig_explore_body,
                     false),
-            new Category("cat_facebook", tx(
-                    "Facebook Reels (experimental)",
-                    "Facebook’s Reels tab. If it stops working, use diagnostic mode.",
-                    "Facebook Reels (experimental)",
-                    "Pestaña Reels de Facebook. Si deja de funcionar, usa el modo diagnóstico."),
+            new Category("cat_facebook", R.string.rules_facebook_title, R.string.rules_facebook_body,
                     true,
                     "com.facebook.katana | textsel:reels"),
-            new Category("cat_snapchat", tx(
-                    "Snapchat Spotlight (experimental)",
-                    "The Spotlight tab. Chats, camera and stories keep working.",
-                    "Snapchat Spotlight (experimental)",
-                    "Pestaña Spotlight. Chats, cámara e historias siguen funcionando."),
+            new Category("cat_snapchat", R.string.rules_snapchat_title, R.string.rules_snapchat_body,
                     true,
                     "com.snapchat.android | textsel:spotlight",
                     "com.snapchat.android | idsel:spotlight"),
-            new Category("cat_browser", tx(
-                    "Shorts and Reels in the browser",
-                    "youtube.com/shorts, Instagram Reels and TikTok in Chrome, Firefox, Brave, Edge and DuckDuckGo.",
-                    "Shorts y Reels en el navegador",
-                    "youtube.com/shorts, Reels de Instagram y TikTok en Chrome, Firefox, Brave, Edge y DuckDuckGo."),
+            new Category("cat_browser", R.string.rules_browser_title, R.string.rules_browser_body,
                     true,
                     BROWSERS + " | url:youtube.com/shorts",
                     BROWSERS + " | url:instagram.com/reels",
                     BROWSERS + " | url:instagram.com/reel/",
                     BROWSERS + " | url:facebook.com/reel",
                     BROWSERS + " | url:tiktok.com"),
-            new Category("cat_tiktok", tx(
-                    "TikTok (whole app)",
-                    "TikTok is all short video, so the whole app is blocked.",
-                    "TikTok completo",
-                    "TikTok es todo vídeo corto, así que se bloquea la app entera."),
+            new Category("cat_tiktok", R.string.rules_tiktok_title, R.string.rules_tiktok_body,
                     false,
                     "com.zhiliaoapp.musically | app",
                     "com.ss.android.ugc.trill | app",
@@ -148,15 +112,8 @@ public final class Rules {
     };
 
     /** Comment block shown in an empty custom-rules box. Lines starting with # are ignored. */
-    public static String customHelp() {
-        return Language.t("# One rule per line:  package | type:value\n"
-                        + "# Types: id, idsel, text, textsel, url, app\n"
-                        + "# Example:\n"
-                        + "# com.google.android.youtube | id:reel_recycler\n",
-                "# Una regla por línea:  paquete | tipo:valor\n"
-                        + "# Tipos: id, idsel, text, textsel, url, app\n"
-                        + "# Ejemplo:\n"
-                        + "# com.google.android.youtube | id:reel_recycler\n");
+    public static String customHelp(Context c) {
+        return c.getString(R.string.rules_custom_help);
     }
 
     /** Una regla ya interpretada. */

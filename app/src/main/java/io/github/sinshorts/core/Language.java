@@ -1,6 +1,9 @@
 package io.github.sinshorts.core;
 
 import android.content.Context;
+import android.content.res.Configuration;
+
+import java.util.Locale;
 
 /**
  * Language of the app's own texts. English by default; Spanish can be chosen
@@ -34,8 +37,16 @@ public enum Language {
         return current;
     }
 
-    /** English text, or the Spanish one if Spanish is selected. */
-    public static String t(String english, String spanish) {
-        return current == SPANISH ? spanish : english;
+    /** A context whose getString() answers in the chosen language, whatever the phone's is. */
+    public static Context localize(Context c) {
+        init(c);
+        Configuration config = new Configuration(c.getResources().getConfiguration());
+        config.setLocale(new Locale(current.code));
+        return c.createConfigurationContext(config);
+    }
+
+    /** For code outside the screens (service, overlays). */
+    public static String text(Context c, int id) {
+        return localize(c).getString(id);
     }
 }

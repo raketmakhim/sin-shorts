@@ -1,5 +1,7 @@
 package io.github.sinshorts.ui;
 
+import android.content.Context;
+import io.github.sinshorts.R;
 import io.github.sinshorts.MainActivity;
 import io.github.sinshorts.core.Language;
 import io.github.sinshorts.core.Pause;
@@ -51,9 +53,13 @@ public class OnboardingActivity extends Activity {
     private boolean testPassed;
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Language.localize(base));
+    }
+
+    @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        Language.init(this);
         ui = new Widgets(this);
         prefs = getSharedPreferences(Rules.PREFS, MODE_PRIVATE);
         if (state != null) {
@@ -90,7 +96,7 @@ public class OnboardingActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(ui.dp(14), ui.dp(8), ui.dp(18), ui.dp(14));
-        back = ui.button(Language.t("Back", "Atrás"));
+        back = ui.button(getString(R.string.setup_back));
         back.setTextColor(ui.fgMuted);
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -101,7 +107,7 @@ public class OnboardingActivity extends Activity {
         bar.addView(back);
         // Separador horizontal: altura fija de 1 px (con wrap_content se comía toda la pantalla)
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        next = ui.primary(Language.t("Next", "Siguiente"));
+        next = ui.primary(getString(R.string.setup_next));
         next.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -185,7 +191,7 @@ public class OnboardingActivity extends Activity {
     private void render() {
         content.removeAllViews();
         renderDots();
-        back.setText(Language.t("Back", "Atrás"));
+        back.setText(getString(R.string.setup_back));
         back.setVisibility(step == WELCOME ? View.INVISIBLE : View.VISIBLE);
         next.setEnabled(true);
         next.setAlpha(1f);
@@ -211,7 +217,7 @@ public class OnboardingActivity extends Activity {
             lp.rightMargin = ui.dp(6);
             dots.addView(d, lp);
         }
-        stepLabel.setText(step == WELCOME || step == DONE ? "" : Language.t("Step " + step + " of " + stepCount(), "Paso " + step + " de " + stepCount()));
+        stepLabel.setText(step == WELCOME || step == DONE ? "" : getString(R.string.setup_step_of, step, stepCount()));
     }
 
     private int stepCount() {
@@ -288,47 +294,39 @@ public class OnboardingActivity extends Activity {
 
     private void renderWelcome() {
         languagePicker();
-        title(Language.t("Let’s get it running", "Vamos a ponerla en marcha"));
-        body(Language.t("Sin Shorts automatically takes you out of Shorts, Reels and Spotlight, and lets you use everything else in each app. "
-                        + "I’ll guide you through the settings it needs. It takes about 2 minutes.",
-                "Sin Shorts te saca automáticamente de Shorts, Reels y Spotlight, y te deja usar todo lo demás de cada app. "
-                        + "Te guío por los ajustes que hacen falta. Son unos 2 minutos."));
-        numbered(Language.t("What we’ll do", "Lo que vamos a hacer"),
-                Language.t("Turn on protection in Android settings", "Activar la protección en los ajustes de Android"),
-                Language.t("Stop Android from pausing it to save battery", "Evitar que Android la detenga para ahorrar batería"),
-                Language.t("Choose what to block", "Elegir qué quieres bloquear"),
-                Language.t("Test that it works", "Probar que funciona"));
+        title(getString(R.string.setup_lets_get_it_running));
+        body(getString(R.string.setup_sin_shorts_automatically_takes));
+        numbered(getString(R.string.setup_what_well_do),
+                getString(R.string.setup_turn_on_protection_in),
+                getString(R.string.setup_stop_android_from_pausing),
+                getString(R.string.setup_choose_what_to_block),
+                getString(R.string.setup_test_that_it_works));
         if (!SystemSettings.installedFromPlayStore(this)) {
             LinearLayout pp = ui.card(content);
-            pp.addView(ui.text(Language.t("Installed from an APK?", "¿La instalaste desde un APK?"), 16, ui.fg, true));
-            TextView ppt = ui.text(Language.t("You probably paused Play Protect to install it. At the end of this guide I’ll remind you to turn it back on.",
-                    "Seguramente pausaste Play Protect para instalarla. Al final de esta guía te recordaré volver a activarlo."), 14, ui.fgMuted, false);
+            pp.addView(ui.text(getString(R.string.setup_installed_from_an_apk), 16, ui.fg, true));
+            TextView ppt = ui.text(getString(R.string.setup_you_probably_paused_play), 14, ui.fgMuted, false);
             ppt.setPadding(0, ui.dp(6), 0, 0);
             pp.addView(ppt);
         }
         LinearLayout c = ui.card(content);
-        c.addView(ui.text(Language.t("Your privacy", "Tu privacidad"), 16, ui.fg, true));
-        TextView p = ui.text(Language.t("The app has no Internet permission: it cannot send anything off your phone. "
-                        + "It only checks which section you have open in the listed apps, and never stores what you see.",
-                "La app no tiene permiso de Internet: no puede enviar nada fuera de tu teléfono. "
-                        + "Solo mira qué sección tienes abierta en las apps de la lista, nunca guarda lo que ves."), 14, ui.fgMuted, false);
+        c.addView(ui.text(getString(R.string.setup_your_privacy), 16, ui.fg, true));
+        TextView p = ui.text(getString(R.string.setup_the_app_has_no), 14, ui.fgMuted, false);
         p.setPadding(0, ui.dp(6), 0, 0);
         c.addView(p);
-        setNext(Language.t("Start", "Empezar"));
+        setNext(getString(R.string.setup_start));
     }
 
     private void renderActivate() {
-        title(Language.t("Turn on protection", "Activa la protección"));
+        title(getString(R.string.setup_turn_on_protection));
         boolean enabled = SystemSettings.serviceEnabled(this);
         if (enabled) {
-            status(true, Language.t("Protection on", "Protección activada"),
-                    Language.t("Sin Shorts can now recognise short videos.", "Sin Shorts ya puede reconocer los vídeos cortos."));
-            setNext(Language.t("Next", "Siguiente"));
+            status(true, getString(R.string.setup_protection_on),
+                    getString(R.string.setup_sin_shorts_can_now));
+            setNext(getString(R.string.setup_next));
             return;
         }
 
-        body(Language.t("Android requires Sin Shorts to be turned on as an accessibility service. That’s how it knows when you’re in Shorts or Reels.",
-                "Android exige activar Sin Shorts como servicio de accesibilidad. Así puede saber si estás en Shorts o Reels."));
+        body(getString(R.string.setup_android_requires_sin_shorts));
 
         int restricted = SystemSettings.restrictedState(this);
         boolean newAndroid = Build.VERSION.SDK_INT >= 33;
@@ -337,23 +335,15 @@ public class OnboardingActivity extends Activity {
         if (restricted == SystemSettings.RESTRICTED) {
             sawRestricted = true;
             // Android bloquea el interruptor en apps instaladas fuera de Play Store
-            LinearLayout c = numbered(Language.t("First, unlock the setting", "Primero, desbloquea el ajuste"),
-                    Language.t("Tap “Try the switch” and tap the Sin Shorts switch. You’ll see “App was denied access” "
-                                    + "(or “Restricted setting”): close it and come back here with the Back button.",
-                            "Pulsa «Probar el interruptor» y toca el interruptor de Sin Shorts. Saldrá el aviso «Se ha denegado el acceso a la aplicación» "
-                                    + "(o «Ajuste restringido»): ciérralo y vuelve aquí con el botón Atrás."),
-                    Language.t("Tap “Open app info”, tap the ⋮ menu at the top right and choose “Allow restricted settings”. "
-                                    + "Confirm with your fingerprint or PIN and come back here.",
-                            "Pulsa «Abrir info de la app», toca el menú ⋮ arriba a la derecha y elige «Permitir ajustes restringidos». "
-                                    + "Confirma con tu huella o PIN y vuelve aquí."),
-                    Language.t("When you return, this screen will change and show you the last step.",
-                            "Cuando vuelvas, esta pantalla cambiará y te dirá el último paso."));
-            TextView why = ui.text(Language.t("Android does this with every app that doesn’t come from the Play Store. It’s normal.",
-                    "Android hace esto con todas las apps que no vienen de Play Store. Es normal."), 13, ui.fgMuted, false);
+            LinearLayout c = numbered(getString(R.string.setup_first_unlock_the_setting),
+                    getString(R.string.setup_tap_try_the_switch),
+                    getString(R.string.setup_tap_open_app_info),
+                    getString(R.string.setup_when_you_return_this));
+            TextView why = ui.text(getString(R.string.setup_android_does_this_with), 13, ui.fgMuted, false);
             why.setPadding(0, ui.dp(8), 0, 0);
             c.addView(why);
 
-            action(triedToggle ? Language.t("Open app info", "Abrir info de la app") : Language.t("Try the switch", "Probar el interruptor"), true, new View.OnClickListener() {
+            action(triedToggle ? getString(R.string.setup_open_app_info) : getString(R.string.setup_try_the_switch), true, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     if (triedToggle) {
@@ -364,7 +354,7 @@ public class OnboardingActivity extends Activity {
                     }
                 }
             });
-            action(triedToggle ? Language.t("Try the switch again", "Volver a probar el interruptor") : Language.t("Open app info", "Abrir info de la app"), false, new View.OnClickListener() {
+            action(triedToggle ? getString(R.string.setup_try_the_switch_again) : getString(R.string.setup_open_app_info), false, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     if (triedToggle) SystemSettings.openServiceToggle(OnboardingActivity.this);
@@ -372,12 +362,12 @@ public class OnboardingActivity extends Activity {
                 }
             });
         } else {
-            numbered(justUnlocked ? Language.t("Setting unlocked. Last step:", "Ajuste desbloqueado. Último paso:") : null,
-                    Language.t("Tap “Turn on”.", "Pulsa «Activar»."),
-                    Language.t("Turn on the “Use Sin Shorts” switch.", "Enciende el interruptor «Usar Sin Shorts»."),
-                    Language.t("In the dialog that appears, tap “Allow”.", "En el aviso que aparece, toca «Permitir»."),
-                    Language.t("Come back here with the Back button.", "Vuelve aquí con el botón Atrás."));
-            action(Language.t("Turn on", "Activar"), true, new View.OnClickListener() {
+            numbered(justUnlocked ? getString(R.string.setup_setting_unlocked_last_step) : null,
+                    getString(R.string.setup_tap_turn_on),
+                    getString(R.string.setup_turn_on_the_use),
+                    getString(R.string.setup_in_the_dialog_that),
+                    getString(R.string.setup_come_back_here_with));
+            action(getString(R.string.setup_turn_on), true, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     triedToggle = true;
@@ -388,16 +378,12 @@ public class OnboardingActivity extends Activity {
             if (newAndroid && !justUnlocked) {
                 // Android 13+ bloquea este ajuste en apps instaladas fuera de Play Store, y no siempre
                 // se puede detectar: mostrar siempre cómo desbloquearlo, sin esconderlo
-                LinearLayout help = numbered(Language.t("If the switch is greyed out or you see “App was denied access”",
-                                "Si el interruptor está gris o sale «Se ha denegado el acceso a la aplicación»"),
-                        Language.t("Close that dialog. Android does this with apps that don’t come from the Play Store.",
-                                "Cierra ese aviso. Android lo hace con las apps que no vienen de Play Store."),
-                        Language.t("Tap “Open app info” below.", "Pulsa «Abrir info de la app» aquí abajo."),
-                        Language.t("Tap the ⋮ menu at the top right and choose “Allow restricted settings”. Confirm with your fingerprint or PIN.",
-                                "Toca el menú ⋮ arriba a la derecha y elige «Permitir ajustes restringidos». Confirma con tu huella o PIN."),
-                        Language.t("Come back here and tap “Turn on” again: the switch will now work.",
-                                "Vuelve aquí y pulsa «Activar» otra vez: ahora el interruptor funcionará."));
-                Button b = ui.button(Language.t("Open app info", "Abrir info de la app"));
+                LinearLayout help = numbered(getString(R.string.setup_if_the_switch_is),
+                        getString(R.string.setup_close_that_dialog_android),
+                        getString(R.string.setup_tap_open_app_info_2),
+                        getString(R.string.setup_tap_the_menu_at),
+                        getString(R.string.setup_come_back_here_and));
+                Button b = ui.button(getString(R.string.setup_open_app_info));
                 b.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -405,46 +391,42 @@ public class OnboardingActivity extends Activity {
                     }
                 });
                 help.addView(b);
-                TextView note = ui.text(Language.t("The ⋮ option only appears after you’ve tried the switch once.",
-                        "La opción del menú ⋮ solo aparece después de haber probado el interruptor una vez."), 13, ui.fgMuted, false);
+                TextView note = ui.text(getString(R.string.setup_the_option_only_appears), 13, ui.fgMuted, false);
                 help.addView(note);
             }
         }
-        setNext(Language.t("Do it later", "Lo haré después"));
+        setNext(getString(R.string.setup_do_it_later));
     }
 
     private void renderBattery() {
-        title(Language.t("Keep it running", "Que no se detenga"));
+        title(getString(R.string.setup_keep_it_running));
         if (SystemSettings.batteryUnrestricted(this)) {
-            status(true, Language.t("Done", "Listo"), Language.t("Android won’t stop Sin Shorts to save battery.",
-                    "Android no detendrá Sin Shorts para ahorrar batería."));
-            setNext(Language.t("Next", "Siguiente"));
+            status(true, getString(R.string.setup_done), getString(R.string.setup_android_wont_stop_sin));
+            setNext(getString(R.string.setup_next));
             return;
         }
-        body(Language.t("Recommended, so Android doesn’t stop it to save battery. It uses very little: it only works while you use the listed apps.",
-                "Recomendado. Así Android no la detiene para ahorrar batería. Gasta muy poco: solo trabaja mientras usas las apps de la lista."));
+        body(getString(R.string.setup_recommended_so_android_doesnt));
         numbered(null,
-                Language.t("Tap “Allow”.", "Pulsa «Permitir»."),
-                Language.t("In the “Let app always run in background?” dialog, tap “Allow”.",
-                        "En el aviso «¿Permitir que la app se ejecute siempre en segundo plano?», toca «Permitir»."));
-        action(Language.t("Allow", "Permitir"), true, new View.OnClickListener() {
+                getString(R.string.setup_tap_allow),
+                getString(R.string.setup_in_the_let_app));
+        action(getString(R.string.setup_allow), true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 SystemSettings.requestBatteryUnrestricted(OnboardingActivity.this);
             }
         });
-        setNext(Language.t("Skip", "Omitir"));
+        setNext(getString(R.string.setup_skip));
     }
 
     private void renderChoose() {
-        title(Language.t("Choose what to block", "Elige qué bloquear"));
-        body(Language.t("You can change this any time from the app.", "Puedes cambiarlo cuando quieras desde la app."));
+        title(getString(R.string.setup_choose_what_to_block_2));
+        body(getString(R.string.setup_you_can_change_this));
         LinearLayout cats = ui.card(content);
         for (int i = 0; i < Rules.CATEGORIES.length; i++) {
             final Rules.Category c = Rules.CATEGORIES[i];
             if (i > 0) ui.divider(cats);
             Switch s = new Switch(this);
-            s.setText(c.title());
+            s.setText(c.title(this));
             s.setTextSize(16);
             s.setTextColor(ui.fg);
             s.setChecked(prefs.getBoolean(c.key, c.defaultOn));
@@ -456,36 +438,35 @@ public class OnboardingActivity extends Activity {
                         b.setOnCheckedChangeListener(null);
                         b.setChecked(true);
                         b.setOnCheckedChangeListener(this);
-                        startActivity(PauseActivity.setting(OnboardingActivity.this, c.key, false, c.title()));
+                        startActivity(PauseActivity.setting(OnboardingActivity.this, c.key, false, c.title(OnboardingActivity.this)));
                         return;
                     }
                     prefs.edit().putBoolean(c.key, checked).apply();
                 }
             });
             cats.addView(s, ui.fullWidth(0));
-            TextView sub = ui.text(c.subtitle(), 13, ui.fgMuted, false);
+            TextView sub = ui.text(c.subtitle(this), 13, ui.fgMuted, false);
             sub.setPadding(0, 0, ui.dp(56), 0);
             cats.addView(sub);
         }
-        setNext(Language.t("Next", "Siguiente"));
+        setNext(getString(R.string.setup_next));
     }
 
     private void renderTest() {
-        title(Language.t("Try it", "Pruébalo"));
+        title(getString(R.string.setup_try_it));
         boolean enabled = SystemSettings.serviceEnabled(this);
         boolean active = prefs.getBoolean(Rules.KEY_ENABLED, true);
 
         if (!enabled) {
-            status(false, Language.t("Protection is off", "La protección no está activada"),
-                    Language.t("Nothing can be blocked without it. Go back to step 1 to turn it on.",
-                            "Sin ella no se puede bloquear nada. Vuelve al paso 1 para activarla."));
-            action(Language.t("Go to step 1", "Ir al paso 1"), true, new View.OnClickListener() {
+            status(false, getString(R.string.setup_protection_is_off),
+                    getString(R.string.setup_nothing_can_be_blocked));
+            action(getString(R.string.setup_go_to_step_1), true, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     go(ACTIVATE);
                 }
             });
-            setNext(Language.t("Skip the test", "Saltar la prueba"));
+            setNext(getString(R.string.setup_skip_the_test));
             return;
         }
         if (!active || Pause.isPaused(this)) {
@@ -493,33 +474,28 @@ public class OnboardingActivity extends Activity {
             Pause.resume(this); // para probar, el bloqueo tiene que estar en marcha
         }
 
-        body(Language.t("Tap a button: a short video will open. If all goes well, Sin Shorts will take you out within a second and you’ll be back here.",
-                "Pulsa un botón: se abrirá un vídeo corto. Si todo va bien, Sin Shorts te sacará en un segundo y volverás aquí."));
+        body(getString(R.string.setup_tap_a_button_a));
 
         if (testPassed) {
-            status(true, Language.t("It works!", "¡Funciona!"), Language.t("Sin Shorts took you out of the short video. You’re all set.",
-                    "Sin Shorts te sacó del vídeo corto. Ya está todo preparado."));
+            status(true, getString(R.string.setup_it_works), getString(R.string.setup_sin_shorts_took_you));
         } else if (totalBeforeTest >= 0) {
-            status(false, Language.t("It didn’t take you out this time", "No te sacó esta vez"),
-                    Language.t("Try opening the Shorts tab in YouTube yourself and wait a second. "
-                                    + "If it still doesn’t work, the app may have changed: diagnostic mode helps you fix it.",
-                            "Prueba a entrar tú en la pestaña Shorts de YouTube y espera un segundo. "
-                                    + "Si sigue sin funcionar, puede que la app haya cambiado: el modo diagnóstico te ayuda a arreglarlo."));
+            status(false, getString(R.string.setup_it_didnt_take_you),
+                    getString(R.string.setup_try_opening_the_shorts));
         }
 
-        action(Language.t("Open YouTube Shorts", "Abrir YouTube Shorts"), !testPassed, new View.OnClickListener() {
+        action(getString(R.string.setup_open_youtube_shorts), !testPassed, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 startTest("https://www.youtube.com/shorts");
             }
         });
-        action(Language.t("Open Instagram Reels", "Abrir Instagram Reels"), false, new View.OnClickListener() {
+        action(getString(R.string.setup_open_instagram_reels), false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 startTest("https://www.instagram.com/reels/");
             }
         });
-        setNext(testPassed ? Language.t("Next", "Siguiente") : Language.t("Skip the test", "Saltar la prueba"));
+        setNext(testPassed ? getString(R.string.setup_next) : getString(R.string.setup_skip_the_test));
     }
 
     private void startTest(String url) {
@@ -527,55 +503,46 @@ public class OnboardingActivity extends Activity {
         testRunning = true;
         if (!SystemSettings.openLink(this, url)) {
             testRunning = false;
-            Toast.makeText(this, Language.t("Couldn’t open the link", "No se pudo abrir el enlace"), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.setup_couldnt_open_the_link), Toast.LENGTH_SHORT).show();
         }
     }
 
     private void renderProtect() {
-        title(Language.t("Turn Play Protect back on", "Vuelve a activar Play Protect"));
-        body(Language.t("To install Sin Shorts from an APK you had to pause Play Protect. Turn it back on now: it protects you from "
-                        + "harmful apps and doesn’t affect Sin Shorts once it’s installed.",
-                "Para instalar Sin Shorts desde un APK tuviste que pausar Play Protect. Vuelve a activarlo ahora: te protege de "
-                        + "apps dañinas y no afecta a Sin Shorts una vez instalada."));
+        title(getString(R.string.setup_turn_play_protect_back));
+        body(getString(R.string.setup_to_install_sin_shorts));
         numbered(null,
-                Language.t("Tap “Open Play Protect”.", "Pulsa «Abrir Play Protect»."),
-                Language.t("Tap the ⚙ gear at the top right.", "Toca el engranaje ⚙ arriba a la derecha."),
-                Language.t("Turn on “Scan apps with Play Protect”.", "Activa «Analizar apps con Play Protect»."),
-                Language.t("Come back here with the Back button.", "Vuelve aquí con el botón Atrás."));
-        action(Language.t("Open Play Protect", "Abrir Play Protect"), true, new View.OnClickListener() {
+                getString(R.string.setup_tap_open_play_protect),
+                getString(R.string.setup_tap_the_gear_at),
+                getString(R.string.setup_turn_on_scan_apps),
+                getString(R.string.setup_come_back_here_with));
+        action(getString(R.string.setup_open_play_protect), true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (!SystemSettings.openPlayProtect(OnboardingActivity.this)) {
-                    Toast.makeText(OnboardingActivity.this, Language.t("Open the Play Store › your profile picture › Play Protect",
-                            "Abre Play Store › tu foto de perfil › Play Protect"), Toast.LENGTH_LONG).show();
+                    Toast.makeText(OnboardingActivity.this, getString(R.string.setup_open_the_play_store), Toast.LENGTH_LONG).show();
                 }
             }
         });
-        TextView note = ui.text(Language.t("If Play Protect later shows a notice about Sin Shorts, it’s because of the accessibility permission. "
-                        + "You can keep the app.",
-                "Si más adelante Play Protect muestra un aviso sobre Sin Shorts, es por el permiso de accesibilidad. "
-                        + "Puedes conservar la app."), 13, ui.fgMuted, false);
+        TextView note = ui.text(getString(R.string.setup_if_play_protect_later), 13, ui.fgMuted, false);
         note.setPadding(0, ui.dp(14), 0, 0);
         content.addView(note);
-        setNext(Language.t("Done, next", "Hecho, seguir"));
+        setNext(getString(R.string.setup_done_next));
     }
 
     private void renderDone() {
         boolean enabled = SystemSettings.serviceEnabled(this);
-        title(enabled ? Language.t("All set!", "¡Todo listo!") : Language.t("Almost there", "Casi listo"));
+        title(enabled ? getString(R.string.setup_all_set) : getString(R.string.setup_almost_there));
         body(enabled
-                ? Language.t("Sin Shorts is already working. You don’t need to open it: it runs on its own in the background.",
-                        "Sin Shorts ya está trabajando. No tienes que abrirla: funciona sola en segundo plano.")
-                : Language.t("Protection still needs to be turned on. Nothing is blocked without it.",
-                        "Falta activar la protección. Sin ella no se bloquea nada."));
+                ? getString(R.string.setup_sin_shorts_is_already)
+                : getString(R.string.setup_protection_still_needs_to));
 
         LinearLayout c = ui.card(content);
-        checkRow(c, enabled, Language.t("Protection on", "Protección activada"));
-        checkRow(c, SystemSettings.batteryUnrestricted(this), Language.t("No battery restrictions (recommended)", "Sin restricciones de batería (recomendado)"));
-        checkRow(c, testPassed, Language.t("Test passed", "Prueba superada"));
+        checkRow(c, enabled, getString(R.string.setup_protection_on));
+        checkRow(c, SystemSettings.batteryUnrestricted(this), getString(R.string.setup_no_battery_restrictions_recommended));
+        checkRow(c, testPassed, getString(R.string.setup_test_passed));
 
         if (!enabled) {
-            action(Language.t("Turn on now", "Activar ahora"), true, new View.OnClickListener() {
+            action(getString(R.string.setup_turn_on_now), true, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     go(ACTIVATE);
@@ -584,17 +551,12 @@ public class OnboardingActivity extends Activity {
         }
 
         LinearLayout tips = ui.card(content);
-        tips.addView(ui.text(Language.t("Good to know", "Bueno saberlo"), 16, ui.fg, true));
-        TextView t = ui.text(Language.t("• You can pause blocking from the app without touching settings.\n"
-                        + "• If an app updates and stops being blocked, use diagnostic mode.\n"
-                        + "• You can repeat this guide any time from the app.",
-                "• Puedes pausar el bloqueo desde la app sin tocar los ajustes.\n"
-                        + "• Si alguna app se actualiza y deja de bloquearse, usa el modo diagnóstico.\n"
-                        + "• Puedes repetir esta guía cuando quieras desde la app."), 14, ui.fgMuted, false);
+        tips.addView(ui.text(getString(R.string.setup_good_to_know), 16, ui.fg, true));
+        TextView t = ui.text(getString(R.string.setup_you_can_pause_blocking), 14, ui.fgMuted, false);
         t.setPadding(0, ui.dp(6), 0, 0);
         tips.addView(t);
 
-        setNext(Language.t("Go to Sin Shorts", "Ir a Sin Shorts"));
+        setNext(getString(R.string.setup_go_to_sin_shorts));
     }
 
     /** English / Español, at the top of the first step. */
@@ -618,8 +580,7 @@ public class OnboardingActivity extends Activity {
             public void onClick(View v) {
                 if (Language.current() == language) return;
                 Language.set(OnboardingActivity.this, language);
-                next.setText(Language.t("Next", "Siguiente"));
-                render();
+                recreate();
             }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
