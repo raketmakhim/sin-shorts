@@ -1,4 +1,4 @@
-package io.github.sinshorts.blocker.instagram;
+package io.github.sinshorts.blocker.instagram.cover;
 
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
@@ -8,38 +8,30 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import io.github.sinshorts.blocker.ScreenDiagnostics;
+import io.github.sinshorts.blocker.instagram.InstagramScreen;
+import io.github.sinshorts.blocker.instagram.helpers.ScreenHelpers;
+import io.github.sinshorts.blocker.instagram.screens.ExplorePage;
+import io.github.sinshorts.blocker.instagram.screens.HomeFeed;
 import io.github.sinshorts.core.Rules;
 import io.github.sinshorts.overlay.FeedCover;
 import io.github.sinshorts.overlay.PopupMessage;
 
 import static io.github.sinshorts.core.Nodes.*;
 
-/** The cover over the home feed and Explore: when it goes up and down, and touches on and around it. */
-final class FeedCoverController implements FeedCover.Actions {
+/** The cover over the home feed and Explore: when it goes up and when it comes down. */
+public final class FeedCoverController {
 
     private static final long ASSUMED_HOME_TIME = 500;  // ms the cover is trusted before Home is confirmed
-    private static final int CLICKED_ID_LEVELS = 3;  // the tapped view and its two parents
     private static final int MAX_SETTLE_RUNS = 3;  // extra looks after Instagram changes
     private static final int MIN_COVER_HEIGHT_DP = 120;  // any shorter and no cover is shown
 
     /** On returning to Instagram, wait for its opening animation to finish before covering. */
     private static final long ENTER_ANIMATION = 330;
     private static final long ENTER_ANIMATION_MARGIN = 20;  // ms extra, so the animation has surely ended
-    private static final long HOME_TAB_SCAN_DELAY = 80;  // ms after tapping Home, before repositioning the cover
-    private static final long LONG_PRESS_TIME = 500;  // ms held down that counts as a long press
-    private static final long MAX_PRESS_TIME = 1500;  // ms, the longest touch repeated on Instagram
-    private static final long MIN_PRESS_TIME = 40;  // ms, the shortest touch repeated on Instagram
-    private static final long OUTSIDE_TICK = 50;
-    private static final long OUTSIDE_WATCH = 700;
-    private static final long OVERLAY_FREEZE_MARGIN = 350;  // ms the covers stay frozen after the touch
     private static final long PAUSE_SCAN_MARGIN = 100;  // ms after a short cover pause before scanning again
     private static final long SETTLE_FIRST_DELAY = 250;
     private static final long SETTLE_LATER_DELAY = 500;
     private static final long SOFT_HIDE_CONFIRM = 300;
-    private static final long TAB_SWITCH_PAUSE = 350;  // ms without the cover while switching tabs
-    private static final long TAP_COVER_PAUSE = 450;  // ms after the touch before the cover may return
-    static final long TAP_REPEAT_DELAY = 40;  // ms before repeating the touch
-    private static final long TAP_SCAN_DELAY = 550;  // ms after the touch before scanning
 
     private static final long[] FAST_SCAN_DELAYS = {40, 100, 170, 260, 380};  // ms from now for each extra look
 
@@ -53,10 +45,11 @@ final class FeedCoverController implements FeedCover.Actions {
     private final AccessibilityService service;
     private final Handler handler;
     private final InstagramScreen.Host host;
-    final FeedCover feedCover;
-    private final HomeFeed homeFeed;
-    private final ExplorePage explorePage;
-    private final PageTracker pages = new PageTracker();
+    public final FeedCover feedCover;
+    final HomeFeed homeFeed;
+    final ExplorePage explorePage;
+    final PageTracker pages = new PageTracker();
+    public final CoverTouches touches;
 
     // --- Settings
     private boolean coverExplore;
@@ -72,8 +65,6 @@ final class FeedCoverController implements FeedCover.Actions {
 
     // --- Cover
     private long feedCoverPausedUntil;
-    private long outsideWatchUntil;
-    private long overlaysFrozenUntil;
     private long softHideSince;
 
     /** After a change in Instagram, look again a few times even if no more events arrive. */
@@ -81,14 +72,6 @@ final class FeedCoverController implements FeedCover.Actions {
         @Override
         public void run() {
             host.scan();
-        }
-    };
-
-    /** After a touch outside the cover: watch Instagram very closely for a moment. */
-    private final Runnable outsideTick = new Runnable() {
-        @Override
-        public void run() {
-            outsideCheck();
         }
     };
 
@@ -106,18 +89,19 @@ final class FeedCoverController implements FeedCover.Actions {
     };
 
 
-    FeedCoverController(AccessibilityService service, Handler handler, PopupMessage popup,
+    public FeedCoverController(AccessibilityService service, Handler handler, PopupMessage popup,
             InstagramScreen.Host host) {
         this.service = service;
         this.handler = handler;
         this.host = host;
-        feedCover = new FeedCover(service, this);
+        touches = new CoverTouches(service, handler, host, this);
+        feedCover = new FeedCover(service, touches);
         homeFeed = new HomeFeed(service, handler, popup, this);
         explorePage = new ExplorePage(service, popup, this);
     }
 
     /** Takes the new settings and hides the cover if it no longer applies. */
-    void applySettings(boolean coverHomeFeed, boolean coverExplore) {
+    public void applySettings(boolean coverHomeFeed, boolean coverExplore) {
         this.coverHomeFeed = coverHomeFeed;
         this.coverExplore = coverExplore;
 
@@ -129,112 +113,44 @@ final class FeedCoverController implements FeedCover.Actions {
     }
 
     /** Instagram has just come to the front. */
-    void onInstagramOpened() {
+    public void onInstagramOpened() {
         igEnteredAt = SystemClock.uptimeMillis();
     }
 
     /** Returns true if the event was a tap already dealt with, so no normal scan is needed. */
-    boolean onEvent(AccessibilityEvent event) {
+    public boolean onEvent(AccessibilityEvent event) {
         settleRuns = 0;
         boolean scrolled = event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED;
 
         if (scrolled && feedCover.mode() == FeedCover.HOME_FEED) {
             homeFeed.scrollBackToTop();
         }
-        checkAfterOutsideTouch();
+        touches.checkAfterOutsideTouch();
 
         boolean tapped = event.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED;
 
-        return tapped && onInstagramTap(clickedId(event));
+        return tapped && touches.onTap(event);
     }
 
-    boolean showing() {
+    public boolean showing() {
         return feedCover.mode() != FeedCover.NONE;
     }
 
     /** No cover is up, and no pause is keeping it down. */
-    boolean missing() {
+    public boolean missing() {
         boolean coverIsOff = feedCover.mode() == FeedCover.NONE;
         boolean pauseIsOver = SystemClock.uptimeMillis() >= feedCoverPausedUntil;
 
         return coverIsOff && pauseIsOver;
     }
 
-    void hide() {
+    public void hide() {
         assumedHomeUntil = 0;
         feedCover.hide();
     }
 
-    /** Right after a touch outside the cover: check immediately, without waiting. */
-    private void checkAfterOutsideTouch() {
-        if (SystemClock.uptimeMillis() < outsideWatchUntil) {
-            handler.removeCallbacks(outsideTick);
-            handler.post(outsideTick);
-        }
-    }
-
-    /** Returns true if the tap was dealt with, so no normal scan is needed. */
-    private boolean onInstagramTap(String clicked) {
-        if (clicked.endsWith(":id/search_tab")) {
-            // Entering Explore: check almost instantly, to cover it before it is seen
-            if (feedCover.mode() == FeedCover.HOME_FEED) {
-                feedCover.hide();
-            }
-            feedCoverPausedUntil = 0;
-            fastScans();
-            return true;
-        }
-
-        boolean tappedBackArrow = clicked.endsWith(":id/action_bar_button_back");
-        boolean tappedHomeTab = clicked.endsWith(":id/feed_tab") && feedCover.mode() != FeedCover.HOME_FEED;
-        boolean backArrowToHome = pages.onTap(tappedBackArrow);
-        boolean goingHome = tappedHomeTab || backArrowToHome;
-
-        if (goingHome) {
-            feedCover.hide();
-            feedCoverPausedUntil = 0;
-            coverHomeNow();
-            fastScans();
-            return true;
-        }
-
-        if (feedCover.mode() == FeedCover.NONE) {
-            return false;
-        }
-
-        if (clicked.endsWith(":id/feed_tab")) {
-            // Tapping "Home" keeps you on home: the cover stays, it is only repositioned
-            host.scanAfter(HOME_TAB_SCAN_DELAY);
-            return true;
-        }
-
-        // Messages, another tab…: remove it for the transition, so it doesn't reappear halfway
-        softHideSince = 0;
-        pauseFeedCover(TAB_SWITCH_PAUSE);
-        return true;
-    }
-
-    private static String clickedId(AccessibilityEvent event) {
-        try {
-            AccessibilityNodeInfo src = event.getSource();
-            for (int i = 0; i < CLICKED_ID_LEVELS && src != null; i++) {
-                String id = src.getViewIdResourceName();
-                boolean isWantedTab = id != null
-                        && (id.endsWith(":id/feed_tab") || id.endsWith(":id/search_tab")
-                        || id.endsWith(":id/action_bar_button_back"));
-
-                if (isWantedTab) {
-                    return id;
-                }
-                src = src.getParent();
-            }
-        } catch (Exception ignored) {
-        }
-        return "";
-    }
-
     /** Keeps the cover in step with the screen, looking again shortly in case it is still changing. */
-    void update(AccessibilityNodeInfo root) {
+    public void update(AccessibilityNodeInfo root) {
         if (settleRuns < MAX_SETTLE_RUNS) {
             settleRuns++;
             handler.removeCallbacks(settleTask);
@@ -319,7 +235,7 @@ final class FeedCoverController implements FeedCover.Actions {
         softHideSince = 0;
     }
 
-    boolean showFeedCover(int mode, Rect r) {
+    public boolean showFeedCover(int mode, Rect r) {
         if (r.height() < ScreenHelpers.dp(service, MIN_COVER_HEIGHT_DP)) {
             feedCover.hide();
             return false;
@@ -351,7 +267,7 @@ final class FeedCoverController implements FeedCover.Actions {
     }
 
     /** Puts the cover where it sat last time, without waiting to see the feed. */
-    private void coverHomeNow() {
+    void coverHomeNow() {
         boolean canCover = coverHomeFeed && host.active() && lastHomeCover != null;
 
         if (!canCover) {
@@ -397,7 +313,7 @@ final class FeedCoverController implements FeedCover.Actions {
      * screen not drawn yet…) lasts more than an instant. Avoids flicker.
      */
 
-    void softHide() {
+    public void softHide() {
         if (feedCover.mode() == FeedCover.NONE) {
             softHideSince = 0;
             return;
@@ -414,7 +330,7 @@ final class FeedCoverController implements FeedCover.Actions {
     }
 
     /** Removes the cover for a moment and checks the screen again when done. */
-    void pauseFeedCover(long pauseMillis) {
+    public void pauseFeedCover(long pauseMillis) {
         assumedHomeUntil = 0;
         // Never shorten a longer pause already running (e.g. the button's)
         feedCoverPausedUntil = Math.max(feedCoverPausedUntil, SystemClock.uptimeMillis() + pauseMillis);
@@ -433,118 +349,38 @@ final class FeedCoverController implements FeedCover.Actions {
         return false;
     }
 
-    /** You touched outside the cover: remove it that instant and check shortly after. */
-    @Override
-    public void onOutsideTouch() {
-        // Don't remove the cover for a touch: only if Instagram really changes screens
-        settleRuns = 0;
-        outsideWatchUntil = SystemClock.uptimeMillis() + OUTSIDE_WATCH;
-        handler.removeCallbacks(outsideTick);
-        handler.post(outsideTick);
-    }
-
-    /**
-     * Quick check after a touch outside the cover. scan() removes the cover if you are
-     * no longer on home or Explore (story, messages, another tab, logo menu)
-     * and leaves it alone if nothing changed (accidental touch, scrolling the stories).
-     */
-    private void outsideCheck() {
-        handler.removeCallbacks(outsideTick);
-        if (feedCover.mode() == FeedCover.NONE) {
-            return;
-        }
-        if (host.launcherVisible()) {
-            feedCover.hide();
-            return;
-        }
-        host.scan();
-        boolean coverIsUp = feedCover.mode() != FeedCover.NONE;
-        boolean stillWatching = SystemClock.uptimeMillis() < outsideWatchUntil;
-
-        if (coverIsUp && stillWatching) {
-            handler.postDelayed(outsideTick, OUTSIDE_TICK);
-        }
-    }
-
-    /** A button was pressed: remove the cover and repeat the touch (with the same duration) on Instagram. */
-    @Override
-    public void onHotspotUp(final float x, final float y, long pressMs) {
-        handler.removeCallbacks(settleTask);
-        feedCover.hide();
-        final long d = Math.max(MIN_PRESS_TIME, Math.min(MAX_PRESS_TIME, pressMs));
-        overlaysFrozenUntil = SystemClock.uptimeMillis() + d + OVERLAY_FREEZE_MARGIN;
-        // Press the tab under the finger directly (the touch repeated with a
-        // virtual finger sometimes got lost and you had to tap twice)
-        boolean longPress = pressMs >= LONG_PRESS_TIME;
-        AccessibilityNodeInfo node = ScreenHelpers.nodeAt(service, x, y, longPress);
-        int click = AccessibilityNodeInfo.ACTION_CLICK;
-
-        if (longPress) {
-            click = AccessibilityNodeInfo.ACTION_LONG_CLICK;
-        }
-        boolean done = node != null && node.performAction(click);
-        if (!done) {
-            handler.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    tap(service, x, y, d);
-                }
-            }, TAP_REPEAT_DELAY);
-        }
-        String id = null;
-
-        if (node != null) {
-            id = node.getViewIdResourceName();
-        }
-        if (id != null && id.endsWith(":id/search_tab")) {
-            // The magnifier: here we do want the Explore cover as soon as possible, no pause
-            feedCoverPausedUntil = 0;
-            overlaysFrozenUntil = 0;
-            fastScans();
-            return;
-        }
-        // The cover doesn't come back until Instagram has changed screens
-        feedCoverPausedUntil = SystemClock.uptimeMillis() + d + TAP_COVER_PAUSE;
-        host.scanAfter(d + TAP_SCAN_DELAY);
-    }
-
-    /** The touch-blocking overlays stay as they are while a tap is being repeated. */
-    boolean overlaysFrozen() {
-        return SystemClock.uptimeMillis() < overlaysFrozenUntil;
-    }
-
-    @Override
-    public void openFollowingFeed() {
-        homeFeed.openFollowingFeed();
-    }
-
-    @Override
-    public void openSearch() {
-        explorePage.openSearch();
-    }
-
-    @Override
-    public void onShieldTap(float x, float y) {
-        homeFeed.onShieldTap(x, y);
-    }
-
-    @Override
-    public void onShieldLongPress(float x, float y) {
-        homeFeed.onShieldLongPress(x, y);
-    }
-
-    @Override
-    public void onShieldSwipe(float x0, float y0, float dx) {
-        homeFeed.onShieldSwipe(x0, y0, dx);
-    }
-
     /** Check the screen several times in a row, to cover Home or Explore as soon as it appears. */
-    void fastScans() {
+    public void fastScans() {
         settleRuns = 0;
         handler.removeCallbacks(fastScanTask);  // a new burst replaces one still running
 
         for (long t : FAST_SCAN_DELAYS) {
             handler.postDelayed(fastScanTask, t);
         }
+    }
+
+    // --- What a touch can ask of the cover
+
+    /** Lets the cover go back up at once. */
+    void endPause() {
+        feedCoverPausedUntil = 0;
+    }
+
+    /** Keeps the cover from returning for a while. Unlike pauseFeedCover, it can shorten a pause. */
+    void keepHiddenFor(long millis) {
+        feedCoverPausedUntil = SystemClock.uptimeMillis() + millis;
+    }
+
+    void forgetSoftHide() {
+        softHideSince = 0;
+    }
+
+    /** The screen may be about to change: allow the extra looks again. */
+    void restartSettling() {
+        settleRuns = 0;
+    }
+
+    void cancelSettling() {
+        handler.removeCallbacks(settleTask);
     }
 }

@@ -1,4 +1,4 @@
-package io.github.sinshorts.blocker.instagram;
+package io.github.sinshorts.blocker.instagram.screens;
 
 import android.accessibilityservice.AccessibilityService;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -8,7 +8,7 @@ import io.github.sinshorts.overlay.ReelsTabCover;
 import static io.github.sinshorts.core.Nodes.*;
 
 /** Instagram's Reels: the cover on its tab, and whether a Reel was opened from a chat. */
-final class Reels {
+public final class Reels {
 
     private static final int MESSAGE_SEARCH_MAX_NODES = 400;  // screen elements searched for a message box
 
@@ -18,11 +18,11 @@ final class Reels {
     private boolean hideReelsTab;
     private boolean lastInstagramScreenWasChat;
 
-    Reels(AccessibilityService service) {
+    public Reels(AccessibilityService service) {
         reelsTabCover = new ReelsTabCover(service);
     }
 
-    void applySettings(boolean hideReelsTab, boolean blockingIsActive) {
+    public void applySettings(boolean hideReelsTab, boolean blockingIsActive) {
         this.hideReelsTab = hideReelsTab;
 
         if (!blockingIsActive || !hideReelsTab) {
@@ -31,7 +31,7 @@ final class Reels {
     }
 
     /** Called on every scan of Instagram, before the blocking rules. */
-    void onScreen(AccessibilityNodeInfo root) {
+    public void onScreen(AccessibilityNodeInfo root) {
         updateTabCover(root);
         // Are you in a conversation? (so the Reel sent to you there can be watched)
         if (dmThreadVisible(root)) {
@@ -47,19 +47,19 @@ final class Reels {
         }
     }
 
-    boolean lastScreenWasChat() {
+    public boolean lastScreenWasChat() {
         return lastInstagramScreenWasChat;
     }
 
-    void forgetChat() {
+    public void forgetChat() {
         lastInstagramScreenWasChat = false;
     }
 
-    boolean tabCoverShowing() {
+    public boolean tabCoverShowing() {
         return reelsTabCover.showing();
     }
 
-    void hideTabCover() {
+    public void hideTabCover() {
         reelsTabCover.hide();
     }
 

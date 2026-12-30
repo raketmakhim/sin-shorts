@@ -3,7 +3,7 @@ package io.github.sinshorts.blocker;
 import android.accessibilityservice.AccessibilityService;
 import android.os.Handler;
 
-import io.github.sinshorts.blocker.instagram.InstagramHomeTab;
+import io.github.sinshorts.blocker.instagram.helpers.InstagramHomeTab;
 import io.github.sinshorts.core.Rules;
 import io.github.sinshorts.overlay.SwipeWarning;
 

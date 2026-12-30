@@ -1,10 +1,12 @@
-package io.github.sinshorts.blocker.instagram;
+package io.github.sinshorts.blocker.instagram.screens;
 
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import io.github.sinshorts.R;
+import io.github.sinshorts.blocker.instagram.cover.FeedCoverController;
+import io.github.sinshorts.blocker.instagram.helpers.ScreenHelpers;
 import io.github.sinshorts.core.Language;
 import io.github.sinshorts.overlay.FeedCover;
 import io.github.sinshorts.overlay.PopupMessage;
@@ -12,7 +14,7 @@ import io.github.sinshorts.overlay.PopupMessage;
 import static io.github.sinshorts.core.Nodes.*;
 
 /** Instagram's Explore page: its cover and the "Search" button on it. */
-final class ExplorePage {
+public final class ExplorePage {
 
     private static final long SEARCH_HINT_POPUP_TIME = 2500;
     private static final long SEARCH_OPEN_PAUSE = 1500;  // ms without the cover while the search bar opens
@@ -24,14 +26,14 @@ final class ExplorePage {
     private final PopupMessage popup;
     private final FeedCoverController controller;
 
-    ExplorePage(AccessibilityService service, PopupMessage popup, FeedCoverController controller) {
+    public ExplorePage(AccessibilityService service, PopupMessage popup, FeedCoverController controller) {
         this.service = service;
         this.popup = popup;
         this.controller = controller;
     }
 
     /** Covers the Explore grid, unless you are typing a search. False if there is nothing to cover. */
-    boolean cover(AccessibilityNodeInfo root, Rect win, int bottom) {
+    public boolean cover(AccessibilityNodeInfo root, Rect win, int bottom) {
         AccessibilityNodeInfo field = visible(root, SEARCH_BAR_ID);
         boolean typing = field != null && (field.isFocused() || hasTypedText(field));
         AccessibilityNodeInfo bar = visible(root, SEARCH_BAR_FALLBACK_ID);
@@ -57,7 +59,7 @@ final class ExplorePage {
     }
 
     /** "Search" button on the Explore cover: opens the search bar. */
-    void openSearch() {
+    public void openSearch() {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) {
             return;

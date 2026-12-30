@@ -1,4 +1,4 @@
-package io.github.sinshorts.blocker.instagram;
+package io.github.sinshorts.blocker.instagram.helpers;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
@@ -10,7 +10,7 @@ import io.github.sinshorts.core.Nodes;
 import static io.github.sinshorts.core.Nodes.*;
 
 /** Screen measuring and searching shared by the Instagram classes. */
-final class ScreenHelpers {
+public final class ScreenHelpers {
 
     private static final int DEFAULT_STATUS_BAR_DP = 24;  // if Android doesn't say how tall it is
     private static final int TAP_SEARCH_MAX_NODES = 1500;  // screen elements searched for what you tapped
@@ -23,7 +23,7 @@ final class ScreenHelpers {
     }
 
     /** The smallest clickable element under the point (x, y) in Instagram. */
-    static AccessibilityNodeInfo nodeAt(AccessibilityService service, float x, float y, boolean longClick) {
+    public static AccessibilityNodeInfo nodeAt(AccessibilityService service, float x, float y, boolean longClick) {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) {
             return null;
@@ -57,7 +57,7 @@ final class ScreenHelpers {
     }
 
     /** Never cover the status bar. */
-    static int topLimit(Context context, Rect window) {
+    public static int topLimit(Context context, Rect window) {
         int resourceId = context.getResources().getIdentifier(STATUS_BAR_NAME, STATUS_BAR_TYPE, STATUS_BAR_PACKAGE);
         int statusBarHeight;
 
@@ -70,7 +70,7 @@ final class ScreenHelpers {
         return Math.max(window.top, statusBarHeight);
     }
 
-    static int dp(Context context, int v) {
+    public static int dp(Context context, int v) {
         return Math.round(v * context.getResources().getDisplayMetrics().density);
     }
 }

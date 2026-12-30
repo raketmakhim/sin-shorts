@@ -1,11 +1,11 @@
-package io.github.sinshorts.blocker.instagram;
+package io.github.sinshorts.blocker.instagram.cover;
 
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import static io.github.sinshorts.core.Nodes.*;
 
 /** Remembers which kind of Instagram page you're on, and whether its back arrow returns to Home. */
-final class PageTracker {
+public final class PageTracker {
 
     private static final int OTHER_PAGE = 0;
     private static final int HOME_PAGE = 1;

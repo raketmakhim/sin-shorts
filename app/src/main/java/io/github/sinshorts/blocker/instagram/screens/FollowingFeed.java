@@ -1,4 +1,4 @@
-package io.github.sinshorts.blocker.instagram;
+package io.github.sinshorts.blocker.instagram.screens;
 
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;

@@ -7,6 +7,8 @@ import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
+import io.github.sinshorts.blocker.instagram.cover.FeedCoverController;
+import io.github.sinshorts.blocker.instagram.screens.Reels;
 import io.github.sinshorts.core.Rules;
 import io.github.sinshorts.core.SharedVideoPass;
 import io.github.sinshorts.overlay.PopupMessage;

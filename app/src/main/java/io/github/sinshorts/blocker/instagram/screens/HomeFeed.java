@@ -1,4 +1,4 @@
-package io.github.sinshorts.blocker.instagram;
+package io.github.sinshorts.blocker.instagram.screens;
 
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.LongConsumer;
 
+import io.github.sinshorts.blocker.instagram.cover.CoverTouches;
+import io.github.sinshorts.blocker.instagram.cover.FeedCoverController;
+import io.github.sinshorts.blocker.instagram.helpers.ScreenHelpers;
 import io.github.sinshorts.core.Rules;
 import io.github.sinshorts.overlay.FeedCover;
 import io.github.sinshorts.overlay.PopupMessage;
@@ -18,7 +21,7 @@ import io.github.sinshorts.overlay.PopupMessage;
 import static io.github.sinshorts.core.Nodes.*;
 
 /** Instagram's home feed: its cover, the shield over the stories and the "Following" button. */
-final class HomeFeed {
+public final class HomeFeed {
 
     private static final float MIN_FEED_HEIGHT_SHARE = 0.4f;  // of the window's height
 
@@ -77,7 +80,7 @@ final class HomeFeed {
         }
     };
 
-    HomeFeed(AccessibilityService service, Handler handler, PopupMessage popup, final FeedCoverController controller) {
+    public HomeFeed(AccessibilityService service, Handler handler, PopupMessage popup, final FeedCoverController controller) {
         this.service = service;
         this.handler = handler;
         this.controller = controller;
@@ -90,7 +93,7 @@ final class HomeFeed {
     }
 
     /** Covers the feed, leaving the header and stories in view. False if the feed isn't on screen. */
-    boolean cover(AccessibilityNodeInfo root, Rect win, int bottom) {
+    public boolean cover(AccessibilityNodeInfo root, Rect win, int bottom) {
         AccessibilityNodeInfo header = visible(root, "main_feed_action_bar");
         AccessibilityNodeInfo stories = visible(root, "reels_tray_container");
         boolean feedVisible = header != null || stories != null || visible(root, "row_feed_profile_header") != null;
@@ -108,7 +111,7 @@ final class HomeFeed {
         if (controller.showFeedCover(FeedCover.HOME_FEED, new Rect(win.left, top, win.right, bottom))) {
             // Only the bottom tabs get an instant exit zone. The header
             // (+, heart, messages, logo) stays free: one tap and you're in
-            if (!controller.overlaysFrozen()) {
+            if (!controller.touches.overlaysFrozen()) {
                 // Shield over the header and stories: with it and the cover, nothing on home
                 // can be scrolled; touches become direct presses
                 controller.feedCover.setShield(new Rect(win.left, ScreenHelpers.topLimit(service, win), win.right, top));
@@ -119,7 +122,7 @@ final class HomeFeed {
     }
 
     /** Something scrolled: if it is the feed (not the stories row), send it back to the top. */
-    void scrollBackToTop() {
+    public void scrollBackToTop() {
         long now = SystemClock.uptimeMillis();
 
         if (now - lastScrollScan > SCROLL_SCAN_INTERVAL) {
@@ -129,11 +132,11 @@ final class HomeFeed {
         }
     }
 
-    void openFollowingFeed() {
+    public void openFollowingFeed() {
         followingFeed.open();
     }
 
-    boolean isMenuOpen() {
+    public boolean isMenuOpen() {
         return followingFeed.isMenuOpen();
     }
 
@@ -153,7 +156,7 @@ final class HomeFeed {
      * Touch on the header or the stories: remove the cover at once and press that
      * button directly (without repeating the touch with a virtual finger).
      */
-    void onShieldTap(float x, float y) {
+    public void onShieldTap(float x, float y) {
         AccessibilityNodeInfo node = ScreenHelpers.nodeAt(service, x, y, false);
         if (node == null) {  // empty area: do nothing
             return;
@@ -184,11 +187,11 @@ final class HomeFeed {
                 public void run() {
                     tap(service, fx, fy, TAP_DURATION);
                 }
-            }, FeedCoverController.TAP_REPEAT_DELAY);
+            }, CoverTouches.TAP_REPEAT_DELAY);
         }
     }
 
-    void onShieldLongPress(float x, float y) {
+    public void onShieldLongPress(float x, float y) {
         AccessibilityNodeInfo node = ScreenHelpers.nodeAt(service, x, y, true);
         if (node == null) {
             return;
@@ -198,7 +201,7 @@ final class HomeFeed {
     }
 
     /** Swiping sideways over the stories: move the row forward or back. */
-    void onShieldSwipe(float x0, float y0, float dx) {
+    public void onShieldSwipe(float x0, float y0, float dx) {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) {
             return;
