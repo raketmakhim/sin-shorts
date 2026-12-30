@@ -96,4 +96,8 @@ app/src/main/
   res/xml/accessibility_service.xml
 ```
 
+## To do
+
+- Make Instagram’s covers move with the app when you swipe away from it, instead of coming off a moment later. This means attaching them to Instagram’s window, which needs Android 14 or newer.
+
 MIT licence.

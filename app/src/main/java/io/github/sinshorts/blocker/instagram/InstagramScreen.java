@@ -88,6 +88,10 @@ public final class InstagramScreen {
         if (onTopOfInstagram || appPackage.equals(service.getPackageName())) {
             return;
         }
+        if (host.launcherVisible()) {
+            hideCovers();
+            return;
+        }
         // It may be one instant of an animation: confirm before removing the cover
         cover.softHide();
         reels.hideTabCover();
