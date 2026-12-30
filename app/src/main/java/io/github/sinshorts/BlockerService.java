@@ -1,5 +1,6 @@
 package io.github.sinshorts;
 
+import io.github.sinshorts.blocker.FollowingFeed;
 import io.github.sinshorts.core.BlockPolicy;
 import io.github.sinshorts.core.DiagnosticLog;
 import io.github.sinshorts.core.Language;
@@ -33,6 +34,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.LongConsumer;
 
 /**
  * Servicio de accesibilidad que vigila las apps configuradas y, cuando reconoce
@@ -53,16 +55,6 @@ public class BlockerService extends AccessibilityService
     private static final String IG = Rules.INSTAGRAM;
     private static final String IG_ID = IG + ":id/";
 
-    /** Cómo se llama el feed de seguidos en el menú del logo, según el idioma. */
-    private static final String[] FOLLOWING_LABELS = {
-            "Siguiendo", "Following", "Seguindo", "Abonnements", "Gefolgt", "Seguiti", "Persone che segui", "Volgend",
-    };
-
-    /** La otra opción del mismo menú: si se ve junto a «Siguiendo», el menú está abierto. */
-    private static final String[] FAVORITES_LABELS = {
-            "Favoritos", "Favorites", "Favoris", "Favoriten", "Preferiti", "Favorieten",
-    };
-
     private static final String[] URL_BAR_IDS = {
             "url_bar",                          // Chrome, Brave, Edge
             "mozac_browser_toolbar_url_view",   // Firefox
@@ -74,6 +66,7 @@ public class BlockerService extends AccessibilityService
     private SharedPreferences prefs;
     private FeedCover curtain;
     private PopupMessage notice;
+    private FollowingFeed following;
     private SwipeWarning roast;
     private ReelsTabCover tabCover;
 
@@ -161,6 +154,12 @@ public class BlockerService extends AccessibilityService
         prefs.registerOnSharedPreferenceChangeListener(this);
         curtain = new FeedCover(this, this);
         notice = new PopupMessage(this);
+        following = new FollowingFeed(this, handler, notice, new LongConsumer() {
+            @Override
+            public void accept(long ms) {
+                pauseCurtain(ms);
+            }
+        });
         roast = new SwipeWarning(this);
         tabCover = new ReelsTabCover(this);
         reload();
@@ -650,7 +649,7 @@ public class BlockerService extends AccessibilityService
             return;
         }
         // Con el menú del logo abierto (Siguiendo / Favoritos), no taparlo
-        if (igFollowing && menuOpen()) {
+        if (igFollowing && following.isMenuOpen()) {
             curtain.hide();
             return;
         }
@@ -693,7 +692,7 @@ public class BlockerService extends AccessibilityService
                         // Escudo sobre cabecera e historias: con él y la cortina, nada del inicio
                         // se puede deslizar; los toques se convierten en pulsaciones directas
                         curtain.setShield(new Rect(win.left, topLimit(win), win.right, top));
-                        curtain.setHotspots(exitButtons(root, null));
+                        curtain.setHotspots(exitButtons(root));
                     }
                 }
                 return;
@@ -750,28 +749,12 @@ public class BlockerService extends AccessibilityService
         return true;
     }
 
-    /** Pestañas de abajo (menos Inicio) e iconos de la cabecera (menos el logo). */
-    private List<Rect> exitButtons(AccessibilityNodeInfo root, AccessibilityNodeInfo header) {
+    /** Pestañas de abajo (menos Inicio). */
+    private List<Rect> exitButtons(AccessibilityNodeInfo root) {
         List<Rect> out = new ArrayList<Rect>();
         for (String id : new String[]{"search_tab", "clips_tab", "creation_tab", "direct_tab", "profile_tab"}) {
-            AccessibilityNodeInfo n = visible(root, id);
-            if (n != null) out.add(boundsOf(n));
-        }
-        if (header != null) {
-            Rect hb = boundsOf(header);
-            AccessibilityNodeInfo logo = findLogo(header);
-            Rect lb = logo != null ? boundsOf(logo) : new Rect();
-            Nodes.Walk walk = walk(header, 120);
-            for (AccessibilityNodeInfo n : walk) {
-                if (n != header && n.isClickable() && n.isVisibleToUser()) {
-                    Rect b = boundsOf(n);
-                    // botones pequeños de la cabecera (mensajes, notificaciones, crear), no el logo
-                    if (b.width() < hb.width() * 0.3f && !Rect.intersects(b, lb)) {
-                        out.add(b);
-                        walk.skipChildren();
-                    }
-                }
-            }
+            AccessibilityNodeInfo tab = visible(root, id);
+            if (tab != null) out.add(boundsOf(tab));
         }
         return out;
     }
@@ -800,7 +783,7 @@ public class BlockerService extends AccessibilityService
             handler.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    tapAt(x, y, d);
+                    tap(BlockerService.this, x, y, d);
                 }
             }, 40);
         }
@@ -866,7 +849,7 @@ public class BlockerService extends AccessibilityService
     };
 
     private boolean storyViewerOpen() {
-        for (AccessibilityNodeInfo r : instagramRoots()) {
+        for (AccessibilityNodeInfo r : instagramRoots(this)) {
             for (String id : STORY_VIEWER_IDS) {
                 if (visible(r, id) != null) return true;
             }
@@ -920,7 +903,7 @@ public class BlockerService extends AccessibilityService
         if (node == null) return; // zona vacía: no hacer nada
         AccessibilityNodeInfo root = getRootInActiveWindow();
         AccessibilityNodeInfo header = root != null ? visible(root, "main_feed_action_bar") : null;
-        AccessibilityNodeInfo logo = header != null ? findLogo(header) : null;
+        AccessibilityNodeInfo logo = header != null ? FollowingFeed.findLogo(header) : null;
         boolean isLogo = logo != null && Rect.intersects(boundsOf(logo), boundsOf(node));
         // Retirar cortina y escudo ya: vas a otra pantalla (o al menú del logo)
         pauseCurtain(isLogo ? 700 : 1500);
@@ -930,7 +913,7 @@ public class BlockerService extends AccessibilityService
             handler.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    tapAt(fx, fy, 60);
+                    tap(BlockerService.this, fx, fy, 60);
                 }
             }, 40);
         }
@@ -981,19 +964,6 @@ public class BlockerService extends AccessibilityService
         scan();
         if (curtain.mode() != FeedCover.NONE && SystemClock.uptimeMillis() < outsideWatchUntil) {
             handler.postDelayed(outsideTick, OUTSIDE_TICK);
-        }
-    }
-
-    /** Toque con un dedo virtual. */
-    private boolean tapAt(float x, float y, long d) {
-        try {
-            android.graphics.Path path = new android.graphics.Path();
-            path.moveTo(x, y);
-            return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
-                    .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, d))
-                    .build(), null, null);
-        } catch (Exception e) {
-            return false;
         }
     }
 
@@ -1073,290 +1043,9 @@ public class BlockerService extends AccessibilityService
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    /** Botón «Abrir Siguiendo»: toca el logo de Instagram y luego «Siguiendo» en el menú. */
     @Override
     public void openFollowingFeed() {
-        // Quitar la cortina primero: el menú del logo se abre justo encima del feed
-        pauseCurtain(4500);
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                tapLogo(true);
-            }
-        }, 50);
-    }
-
-    private void tapLogo(boolean firstTry) {
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
-        AccessibilityNodeInfo header = visible(root, "main_feed_action_bar");
-        if (header == null) {
-            // La cabecera se esconde al bajar: tocar «Inicio» vuelve arriba y la muestra
-            AccessibilityNodeInfo homeTab = visible(root, "feed_tab");
-            if (firstTry && homeTab != null && tapNode(homeTab)) {
-                handler.postDelayed(new Runnable() {
-                    @Override
-                    public void run() {
-                        tapLogo(false);
-                    }
-                }, 700);
-                return;
-            }
-            recordDebug(text(R.string.block_header_main_feed_action) + describe(root, 60));
-            manualFollowingHint();
-            return;
-        }
-        AccessibilityNodeInfo logo = findLogo(header);
-        if (logo == null) {
-            recordDebug(text(R.string.block_logo_not_found_in) + describe(header, 40));
-            manualFollowingHint();
-            return;
-        }
-        // Lo que ya pone «Siguiendo» antes de tocar el logo NO es el menú: nunca se toca
-        final Set<String> before = followingMatches();
-        if (!tapNode(logo)) {
-            manualFollowingHint();
-            return;
-        }
-        final String headerInfo = text(R.string.block_logo_tapped) + nodeLine(logo) + "\n" + describe(header, 30);
-        MenuAttempt m = new MenuAttempt();
-        m.deadline = SystemClock.uptimeMillis() + 3200;
-        m.started = SystemClock.uptimeMillis();
-        m.before = before;
-        m.headerInfo = headerInfo;
-        m.logo = boundsOf(logo);
-        pollFollowingOption(m, MENU_FIRST_CHECK);
-    }
-
-    private static final long MENU_FIRST_CHECK = 120;  // ms: lo antes que suele empezar a verse el menú
-    private static final long MENU_CHECK_EVERY = 70;   // ms entre comprobaciones
-    private static final long TAP_RESULT_WAIT = 350;   // ms para ver si el toque cerró el menú
-    private static final long LOGO_RETRY_AFTER = 1100; // ms sin menú → volver a tocar el logo
-
-    /** Estado de un intento de abrir «Siguiendo». */
-    private static final class MenuAttempt {
-        long deadline, started, lastTapAt;
-        Set<String> before;
-        String headerInfo;
-        Rect logo;
-        String lastBounds;  // posición de «Siguiendo» en la lectura anterior
-        int taps;
-        boolean logoRetried;
-    }
-
-    /**
-     * Espera a que el menú del logo esté abierto y QUIETO (misma posición en dos
-     * lecturas seguidas: la animación de apertura ya terminó), toca «Siguiendo»
-     * y comprueba que el menú se cerró; si no, lo reintenta.
-     */
-    private void pollFollowingOption(final MenuAttempt m, long delay) {
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                long now = SystemClock.uptimeMillis();
-
-                if (m.taps > 0) {
-                    // Ya se tocó: ¿se cerró el menú?
-                    if (!menuOpen()) {
-                        pauseCurtain(1500);
-                        return;
-                    }
-                    if (now - m.lastTapAt < TAP_RESULT_WAIT) {
-                        retry();
-                        return;
-                    }
-                }
-
-                AccessibilityNodeInfo option = m.taps == 0 ? findFollowingOption(m.before) : firstFollowingLabel();
-                if (option != null) {
-                    String bounds = boundsOf(option).flattenToString();
-                    if (bounds.equals(m.lastBounds) && m.taps < 3) {
-                        // Primer intento: toque como un dedo. Siguientes: acción de accesibilidad.
-                        boolean ok = m.taps == 0 ? tapNode(option) : (click(option) || tapNode(option));
-                        if (ok) {
-                            m.taps++;
-                            m.lastTapAt = now;
-                        }
-                    }
-                    m.lastBounds = bounds;
-                } else if (m.taps == 0 && !m.logoRetried && now - m.started > LOGO_RETRY_AFTER) {
-                    // El menú no llegó a abrirse: tocar el logo otra vez
-                    m.logoRetried = true;
-                    if (!m.logo.isEmpty()) tapAt(m.logo.centerX(), m.logo.centerY(), 60);
-                }
-
-                if (now < m.deadline) {
-                    retry();
-                    return;
-                }
-                recordDebug(text(R.string.block_following_didnt_open_after) + m.taps + ").\n"
-                        + m.headerInfo + text(R.string.block_windows) + describeWindows());
-                manualFollowingHint();
-            }
-
-            private void retry() {
-                pollFollowingOption(m, MENU_CHECK_EVERY);
-            }
-        }, delay);
-    }
-
-    /** «Siguiendo» del menú ya abierto (para reintentar el toque). */
-    private AccessibilityNodeInfo firstFollowingLabel() {
-        List<AccessibilityNodeInfo> nodes = labelNodes(FOLLOWING_LABELS);
-        return nodes.isEmpty() ? null : nodes.get(0);
-    }
-
-    /**
-     * El logo de la cabecera: primero lo que se describe como «Instagram» o tiene «logo»
-     * en su ID; si no, el elemento más ancho que no sea la cabecera entera (el logotipo
-     * es bastante más ancho que los iconos de corazón o mensajes).
-     */
-    private AccessibilityNodeInfo findLogo(AccessibilityNodeInfo header) {
-        Rect hb = boundsOf(header);
-        AccessibilityNodeInfo byName = null, byId = null, widest = null;
-        int widestW = 0;
-        for (AccessibilityNodeInfo n : walk(header, 200)) {
-            if (n != header && n.isVisibleToUser()) {
-                CharSequence d = n.getContentDescription();
-                CharSequence t = n.getText();
-                String s = ((d != null ? d : "") + " " + (t != null ? t : "")).toLowerCase(Locale.ROOT);
-                String id = n.getViewIdResourceName();
-                Rect b = boundsOf(n);
-                if (byName == null && s.contains("instagram")) byName = n;
-                if (byId == null && id != null && id.contains("logo")) byId = n;
-                int w = b.width();
-                if (w > widestW && w >= hb.width() * 0.15 && w <= hb.width() * 0.75 && b.height() <= hb.height()) {
-                    widest = n;
-                    widestW = w;
-                }
-            }
-        }
-        if (byName != null) return byName;
-        if (byId != null) return byId;
-        return widest;
-    }
-
-    /** Ventanas de Instagram en pantalla (el menú del logo puede ser una ventana aparte). */
-    private List<AccessibilityNodeInfo> instagramRoots() {
-        List<AccessibilityNodeInfo> roots = new ArrayList<AccessibilityNodeInfo>();
-        AccessibilityNodeInfo active = getRootInActiveWindow();
-        if (active != null && active.getPackageName() != null && IG.equals(active.getPackageName().toString())) {
-            roots.add(active);
-        }
-        try {
-            for (AccessibilityWindowInfo w : getWindows()) {
-                AccessibilityNodeInfo r = w.getRoot();
-                if (r == null || r.getPackageName() == null || !IG.equals(r.getPackageName().toString())) continue;
-                if (active != null && r.equals(active)) continue;
-                roots.add(r);
-            }
-        } catch (Exception ignored) {
-        }
-        return roots;
-    }
-
-    /** Nodos visibles cuyo texto es una de las etiquetas («Siguiendo» a secas, no «Siguiendo a…»). */
-    private List<AccessibilityNodeInfo> labelNodes(String[] labels) {
-        List<AccessibilityNodeInfo> out = new ArrayList<AccessibilityNodeInfo>();
-        for (AccessibilityNodeInfo r : instagramRoots()) {
-            for (String label : labels) {
-                List<AccessibilityNodeInfo> nodes = r.findAccessibilityNodeInfosByText(label);
-                if (nodes == null) continue;
-                String want = label.toLowerCase(Locale.ROOT);
-                for (AccessibilityNodeInfo n : nodes) {
-                    if (n == null || !n.isVisibleToUser()) continue;
-                    CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
-                    if (t == null) continue;
-                    String s = t.toString().trim().toLowerCase(Locale.ROOT);
-                    if (s.equals(want) || s.startsWith(want + ",")) out.add(n);
-                }
-            }
-        }
-        return out;
-    }
-
-    private Set<String> followingMatches() {
-        Set<String> out = new HashSet<String>();
-        for (AccessibilityNodeInfo n : labelNodes(FOLLOWING_LABELS)) out.add(boundsOf(n).flattenToString());
-        return out;
-    }
-
-    /** «Siguiendo» que ha aparecido después de tocar el logo (el del menú). */
-    private AccessibilityNodeInfo findFollowingOption(Set<String> before) {
-        List<AccessibilityNodeInfo> nodes = labelNodes(FOLLOWING_LABELS);
-        if (nodes.isEmpty()) return null;
-        for (AccessibilityNodeInfo n : nodes) {
-            if (!before.contains(boundsOf(n).flattenToString())) return n;
-        }
-        // Instagram puede reutilizar el menú de otra vez: si se ve también «Favoritos», es el menú
-        if (!labelNodes(FAVORITES_LABELS).isEmpty()) return nodes.get(0);
-        return null;
-    }
-
-    /** El menú del logo está abierto: se ven a la vez «Siguiendo» y «Favoritos». */
-    private boolean menuOpen() {
-        return !labelNodes(FOLLOWING_LABELS).isEmpty() && !labelNodes(FAVORITES_LABELS).isEmpty();
-    }
-
-    /** Toca un elemento como lo haría un dedo; si no se puede, usa la acción de accesibilidad. */
-    private boolean tapNode(AccessibilityNodeInfo n) {
-        Rect b = boundsOf(n);
-        return (!b.isEmpty() && tapAt(b.centerX(), b.centerY(), 60)) || click(n);
-    }
-
-    // ------------------------------------------- registro para poder arreglar fallos
-
-    private static String nodeLine(AccessibilityNodeInfo n) {
-        String id = n.getViewIdResourceName();
-        if (id != null && id.contains(":id/")) id = id.substring(id.indexOf(":id/") + 4);
-        CharSequence cls = n.getClassName();
-        String c = cls == null ? "?" : cls.toString().substring(cls.toString().lastIndexOf('.') + 1);
-        Rect b = boundsOf(n);
-        StringBuilder sb = new StringBuilder();
-        sb.append(id != null ? id : "-").append(" [").append(c).append("] ");
-        if (n.getContentDescription() != null) sb.append("desc«").append(n.getContentDescription()).append("» ");
-        if (n.getText() != null) sb.append("text«").append(n.getText()).append("» ");
-        if (n.isClickable()) sb.append("clic ");
-        if (n.isSelected()) sb.append("sel ");
-        sb.append(b.left).append(',').append(b.top).append('-').append(b.right).append(',').append(b.bottom);
-        return sb.toString();
-    }
-
-    private static String describe(AccessibilityNodeInfo root, int max) {
-        StringBuilder sb = new StringBuilder();
-        int n = 0;
-        for (AccessibilityNodeInfo x : walk(root, Integer.MAX_VALUE)) {
-            if (!x.isVisibleToUser()) continue;
-            sb.append("  ").append(nodeLine(x)).append('\n');
-            if (++n >= max) break;
-        }
-        return sb.toString();
-    }
-
-    private String describeWindows() {
-        StringBuilder sb = new StringBuilder();
-        try {
-            for (AccessibilityWindowInfo w : getWindows()) {
-                AccessibilityNodeInfo r = w.getRoot();
-                sb.append(text(R.string.block_window_type)).append(w.getType()).append(' ')
-                        .append(r != null && r.getPackageName() != null ? r.getPackageName() : "?").append('\n');
-                if (r != null && r.getPackageName() != null && IG.equals(r.getPackageName().toString())) {
-                    sb.append(describe(r, 25));
-                }
-            }
-        } catch (Exception e) {
-            sb.append(text(R.string.block_couldnt_read_the_windows));
-        }
-        return sb.toString();
-    }
-
-    /** Guarda el intento fallido para verlo en el modo diagnóstico (no sale del teléfono). */
-    private void recordDebug(String text) {
-        String stamp = new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date());
-        getSharedPreferences(DiagnosticLog.PREFS, MODE_PRIVATE).edit()
-                .putString(DiagnosticLog.FOLLOWING_DEBUG, stamp + "\n" + text)
-                .putLong(DiagnosticLog.FOLLOWING_DEBUG + DiagnosticLog.TIME_SUFFIX, System.currentTimeMillis())
-                .apply();
+        following.open();
     }
 
     /** Quita la cortina un momento y vuelve a comprobar la pantalla al terminar. */
@@ -1367,10 +1056,6 @@ public class BlockerService extends AccessibilityService
         handler.removeCallbacks(scanTask);
         scanPending = true;
         handler.postDelayed(scanTask, ms + 100);
-    }
-
-    private void manualFollowingHint() {
-        notice.show(text(R.string.block_tap_the_instagram_logo), 3500);
     }
 
     /** Botón «Buscar» de la cortina de Explorar: abre la barra de búsqueda. */
@@ -1408,13 +1093,8 @@ public class BlockerService extends AccessibilityService
         Set<String> selected = new LinkedHashSet<String>();
         try {
             for (AccessibilityNodeInfo n : walk(root, DIAG_MAX_NODES)) {
-                String id = n.getViewIdResourceName();
-                String shortId = null;
-                if (id != null) {
-                    int k = id.indexOf(":id/");
-                    shortId = k >= 0 ? id.substring(k + 4) : id;
-                    if (n.isVisibleToUser()) ids.add(shortId);
-                }
+                String shortId = shortId(n);
+                if (shortId != null && n.isVisibleToUser()) ids.add(shortId);
                 if (n.isSelected()) {
                     CharSequence d = n.getContentDescription();
                     CharSequence t = n.getText();

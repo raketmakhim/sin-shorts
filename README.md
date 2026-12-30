@@ -90,6 +90,7 @@ app/src/main/
     BlockerService.java      accessibility service: detects and exits
     MainActivity.java        settings screen
     core/                    rules, pause, language (English / Spanish), diagnostic captures, screen helpers
+    blocker/                 the "Following" button (split out of BlockerService)
     overlay/                 curtain over Instagram's feed, tab cover, notices
     ui/                      setup guide, pause screen, shared widgets
   res/xml/accessibility_service.xml
