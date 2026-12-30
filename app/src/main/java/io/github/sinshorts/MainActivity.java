@@ -61,7 +61,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             ticker.postDelayed(this, 15_000);
         }
     };
-    private boolean createdInSpanish;
+    private Language createdIn;
 
     private static final Map<String, String> FRIENDLY = new HashMap<String, String>();
 
@@ -79,7 +79,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Language.init(this);
-        createdInSpanish = Language.es();
+        createdIn = Language.current();
         prefs = getSharedPreferences(Rules.PREFS, MODE_PRIVATE);
         Pause.migrate(this);
         ui = new Widgets(this);
@@ -182,8 +182,8 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         LinearLayout langRow = new LinearLayout(this);
         langRow.setGravity(Gravity.CENTER_VERTICAL);
         langRow.addView(ui.text(Language.t("Language", "Idioma"), 16, ui.fg, false), ui.weight());
-        langRow.addView(langButton("English", false));
-        langRow.addView(langButton("Español", true));
+        langRow.addView(langButton("English", Language.ENGLISH));
+        langRow.addView(langButton("Español", Language.SPANISH));
         opts.addView(langRow, ui.fullWidth(0));
         ui.divider(opts);
         toggle(opts, Language.t("Allow videos people send you", "Permitir los vídeos que te mandan"),
@@ -301,7 +301,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         super.onResume();
         // Si se cambió el idioma en la guía, volver a construir la pantalla
         Language.init(this);
-        if (Language.es() != createdInSpanish) {
+        if (Language.current() != createdIn) {
             recreate();
             return;
         }
@@ -423,8 +423,8 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         diagOutput.setText(sb.toString().trim());
     }
 
-    private Button langButton(String label, final boolean spanish) {
-        boolean on = Language.es() == spanish;
+    private Button langButton(String label, final Language language) {
+        boolean on = Language.current() == language;
         Button b = on ? ui.primary(label) : ui.button(label);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         b.setMinHeight(ui.dp(38));
@@ -432,8 +432,8 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (Language.es() == spanish) return;
-                Language.set(MainActivity.this, spanish);
+                if (Language.current() == language) return;
+                Language.set(MainActivity.this, language);
                 recreate();
             }
         });

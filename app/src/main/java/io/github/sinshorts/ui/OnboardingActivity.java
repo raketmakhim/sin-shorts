@@ -602,13 +602,13 @@ public class OnboardingActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(ui.text("Language · Idioma", 13, ui.fgMuted, false), ui.weight());
-        row.addView(langButton("English", false));
-        row.addView(langButton("Español", true));
+        row.addView(langButton("English", Language.ENGLISH));
+        row.addView(langButton("Español", Language.SPANISH));
         content.addView(row, ui.fullWidth(0));
     }
 
-    private Button langButton(String label, final boolean spanish) {
-        boolean on = Language.es() == spanish;
+    private Button langButton(String label, final Language language) {
+        boolean on = Language.current() == language;
         Button b = on ? ui.primary(label) : ui.button(label);
         b.setTextSize(14);
         b.setMinHeight(ui.dp(38));
@@ -616,8 +616,8 @@ public class OnboardingActivity extends Activity {
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (Language.es() == spanish) return;
-                Language.set(OnboardingActivity.this, spanish);
+                if (Language.current() == language) return;
+                Language.set(OnboardingActivity.this, language);
                 next.setText(Language.t("Next", "Siguiente"));
                 render();
             }
