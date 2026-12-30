@@ -1,5 +1,6 @@
 package io.github.sinshorts.overlay;
 
+import io.github.sinshorts.R;
 import io.github.sinshorts.core.Language;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
@@ -337,18 +338,16 @@ public final class FeedCover {
 
         box.addView(label("SIN SHORTS", 12, accent, true));
         boolean home = m == HOME_FEED;
-        TextView title = label(home ? Language.t("Only people you follow", "Solo tus seguidos") : Language.t("Explore is covered", "Explorar está tapado"), 22, fg, true);
+        TextView title = label(home ? Language.text(service, R.string.cover_only_people_you_follow) : Language.text(service, R.string.cover_explore_is_covered), 22, fg, true);
         title.setPadding(0, dp(8), 0, dp(8));
         box.addView(title);
         box.addView(label(home
-                ? Language.t("Home mixes in endless suggested posts. “Following” shows only the people you follow, in order, and it ends.",
-                        "El inicio mezcla publicaciones sugeridas sin fin. En «Siguiendo» ves solo a quien sigues, en orden, y se termina.")
-                : Language.t("This is only content from accounts you don’t follow. You can still search for people with the bar above.",
-                        "Aquí solo hay contenido de cuentas que no sigues. Puedes seguir buscando personas con la barra de arriba."),
+                ? Language.text(service, R.string.cover_home_mixes_in_endless)
+                : Language.text(service, R.string.cover_this_is_only_content),
                 15, muted, false));
 
         Button b = new Button(service, null, android.R.attr.borderlessButtonStyle);
-        b.setText(home ? Language.t("Open Following", "Abrir Siguiendo") : Language.t("Search", "Buscar"));
+        b.setText(home ? Language.text(service, R.string.cover_open_following) : Language.text(service, R.string.cover_search));
         b.setAllCaps(false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         b.setTypeface(Typeface.DEFAULT_BOLD);
@@ -372,8 +371,7 @@ public final class FeedCover {
         box.addView(b, lp);
 
         if (home) {
-            TextView hint = label(Language.t("Or tap the Instagram logo at the top › Following. Stories and messages are still up there.",
-                    "También: toca el logo de Instagram arriba › Siguiendo. Historias y mensajes siguen arriba."),
+            TextView hint = label(Language.text(service, R.string.cover_or_tap_the_instagram),
                     13, muted, false);
             hint.setPadding(0, dp(16), 0, 0);
             box.addView(hint);
