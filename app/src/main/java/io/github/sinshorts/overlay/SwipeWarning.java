@@ -20,7 +20,7 @@ import android.widget.TextView;
  * Full-screen telling-off shown when you swipe past a video someone sent you.
  * Plays res/raw/roast.ogg on the media stream; swap that file to change the clip.
  */
-public final class Roast {
+public final class SwipeWarning {
 
     private static final long MIN_MS = 2500;   // leaves time to get back to the home tab behind it
     private static final long MAX_MS = 12000;  // never cover the screen for longer than this
@@ -43,7 +43,7 @@ public final class Roast {
         }
     };
 
-    public Roast(AccessibilityService service) {
+    public SwipeWarning(AccessibilityService service) {
         this.service = service;
         this.wm = (WindowManager) service.getSystemService(Context.WINDOW_SERVICE);
         this.audio = (AudioManager) service.getSystemService(Context.AUDIO_SERVICE);

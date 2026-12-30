@@ -1,6 +1,6 @@
 package io.github.sinshorts.ui;
 
-import io.github.sinshorts.core.L;
+import io.github.sinshorts.core.Language;
 import io.github.sinshorts.core.Pause;
 import io.github.sinshorts.core.Rules;
 import android.app.Activity;
@@ -30,7 +30,7 @@ public class PauseActivity extends Activity {
     public static final String EXTRA_VALUE = "value";      // the value it gets (default false)
     public static final String EXTRA_LABEL = "label";      // what is being loosened, for the text
 
-    private Ui ui;
+    private Widgets ui;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long endsAt;
     private boolean done;
@@ -62,7 +62,7 @@ public class PauseActivity extends Activity {
                 confirm.setEnabled(true);
                 confirm.setAlpha(1f);
                 count.setText("✓");
-                title.setText(L.t("You can continue", "Ya puedes continuar"));
+                title.setText(Language.t("You can continue", "Ya puedes continuar"));
                 return;
             }
             handler.postDelayed(this, 100);
@@ -72,8 +72,8 @@ public class PauseActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        L.init(this);
-        ui = new Ui(this);
+        Language.init(this);
+        ui = new Widgets(this);
         key = getIntent().getStringExtra(EXTRA_KEY);
         final boolean value = getIntent().getBooleanExtra(EXTRA_VALUE, false);
         String label = getIntent().getStringExtra(EXTRA_LABEL);
@@ -89,15 +89,15 @@ public class PauseActivity extends Activity {
         eyebrow.setLetterSpacing(0.1f);
         page.addView(eyebrow);
 
-        title = ui.text(L.t("Take a breath", "Respira un momento"), 28, ui.fg, true);
+        title = ui.text(Language.t("Take a breath", "Respira un momento"), 28, ui.fg, true);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, ui.dp(10), 0, ui.dp(10));
         page.addView(title);
 
         String what = key == null
-                ? L.t("pause blocking for " + minutes + " minutes", "pausar el bloqueo " + minutes + " minutos")
-                : L.t("turn off “" + label + "”", "desactivar «" + label + "»");
-        TextView body = ui.text(L.t("You’re about to " + what + ". Do you really need it right now? "
+                ? Language.t("pause blocking for " + minutes + " minutes", "pausar el bloqueo " + minutes + " minutos")
+                : Language.t("turn off “" + label + "”", "desactivar «" + label + "»");
+        TextView body = ui.text(Language.t("You’re about to " + what + ". Do you really need it right now? "
                         + "If you still want to after the countdown, go ahead.",
                 "Vas a " + what + ". ¿De verdad lo necesitas ahora? Si al terminar la cuenta atrás "
                         + "sigues queriendo, adelante."), 16, ui.fgMuted, false);
@@ -116,9 +116,9 @@ public class PauseActivity extends Activity {
         page.addView(bar, ui.fullWidth(8));
 
         TextView hint = ui.text(key == null
-                ? L.t("Blocking comes back on by itself when the pause ends. Videos people send you are allowed anyway.",
+                ? Language.t("Blocking comes back on by itself when the pause ends. Videos people send you are allowed anyway.",
                 "El bloqueo vuelve solo al acabar la pausa. Los vídeos que te mandan se pueden ver igualmente.")
-                : L.t("If you leave this screen, the countdown starts over.", "Si sales de esta pantalla, la cuenta atrás vuelve a empezar."),
+                : Language.t("If you leave this screen, the countdown starts over.", "Si sales de esta pantalla, la cuenta atrás vuelve a empezar."),
                 13, ui.fgMuted, false);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, ui.dp(16), 0, 0);
@@ -127,8 +127,8 @@ public class PauseActivity extends Activity {
         page.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
         confirm = ui.primary(key == null
-                ? L.t("Pause for " + minutes + " min", "Pausar " + minutes + " min")
-                : L.t("Turn off", "Desactivar"));
+                ? Language.t("Pause for " + minutes + " min", "Pausar " + minutes + " min")
+                : Language.t("Turn off", "Desactivar"));
         confirm.setEnabled(false);
         confirm.setAlpha(0.35f);
         confirm.setOnClickListener(new View.OnClickListener() {
@@ -146,7 +146,7 @@ public class PauseActivity extends Activity {
         });
         page.addView(confirm, ui.fullWidth(0));
 
-        Button cancel = ui.button(L.t("Never mind, keep blocking", "Mejor no, seguir bloqueando"));
+        Button cancel = ui.button(Language.t("Never mind, keep blocking", "Mejor no, seguir bloqueando"));
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

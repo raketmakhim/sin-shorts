@@ -19,7 +19,7 @@ import android.widget.TextView;
  * Drawn on the accessibility overlay layer instead of a Toast, because recent
  * Android versions may hide Toasts posted by apps running in the background.
  */
-public final class Notice {
+public final class PopupMessage {
 
     private final AccessibilityService service;
     private final WindowManager wm;
@@ -33,7 +33,7 @@ public final class Notice {
         }
     };
 
-    public Notice(AccessibilityService service) {
+    public PopupMessage(AccessibilityService service) {
         this.service = service;
         this.wm = (WindowManager) service.getSystemService(Context.WINDOW_SERVICE);
     }

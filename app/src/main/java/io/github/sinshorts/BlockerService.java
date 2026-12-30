@@ -1,15 +1,15 @@
 package io.github.sinshorts;
 
 import io.github.sinshorts.core.BlockPolicy;
-import io.github.sinshorts.core.Diagnostics;
-import io.github.sinshorts.core.L;
+import io.github.sinshorts.core.DiagnosticLog;
+import io.github.sinshorts.core.Language;
 import io.github.sinshorts.core.Pause;
 import io.github.sinshorts.core.Rules;
-import io.github.sinshorts.core.SharedPass;
-import io.github.sinshorts.overlay.Curtain;
-import io.github.sinshorts.overlay.Notice;
-import io.github.sinshorts.overlay.Roast;
-import io.github.sinshorts.overlay.TabCover;
+import io.github.sinshorts.core.SharedVideoPass;
+import io.github.sinshorts.overlay.FeedCover;
+import io.github.sinshorts.overlay.PopupMessage;
+import io.github.sinshorts.overlay.SwipeWarning;
+import io.github.sinshorts.overlay.ReelsTabCover;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -41,7 +41,7 @@ import java.util.Set;
  * Explorar con una «cortina», dejando libres historias, mensajes y búsqueda.
  */
 public class BlockerService extends AccessibilityService
-        implements SharedPreferences.OnSharedPreferenceChangeListener, Curtain.Actions {
+        implements SharedPreferences.OnSharedPreferenceChangeListener, FeedCover.Actions {
 
     private static final long SCAN_DELAY_STATE = 120;    // ms tras cambiar de pantalla
     private static final long SCAN_DELAY_CONTENT = 300;  // ms de margen mientras hay cambios
@@ -70,10 +70,10 @@ public class BlockerService extends AccessibilityService
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
-    private Curtain curtain;
-    private Notice notice;
-    private Roast roast;
-    private TabCover tabCover;
+    private FeedCover curtain;
+    private PopupMessage notice;
+    private SwipeWarning roast;
+    private ReelsTabCover tabCover;
 
     private volatile List<Rules.Rule> rules;
     private volatile Set<String> watched = new HashSet<String>();
@@ -84,14 +84,14 @@ public class BlockerService extends AccessibilityService
     private String prevFgPkg = "";
     private long fgEnteredAt;
     private boolean igLastScreenWasChat;
-    private final SharedPass pass = new SharedPass();
+    private final SharedVideoPass pass = new SharedVideoPass();
 
     /** Fin de la pausa: el bloqueo vuelve solo. */
     private final Runnable pauseOver = new Runnable() {
         @Override
         public void run() {
             if (active() && watched.contains(foregroundPkg)) {
-                notice.show(L.t("Sin Shorts: blocking is back on", "Sin Shorts: el bloqueo vuelve a estar activo"), 2200);
+                notice.show(Language.t("Sin Shorts: blocking is back on", "Sin Shorts: el bloqueo vuelve a estar activo"), 2200);
                 scan();
             }
         }
@@ -120,7 +120,7 @@ public class BlockerService extends AccessibilityService
         @Override
         public void run() {
             if (!IG.equals(foregroundPkg) || !active()) return;
-            if (curtain.mode() == Curtain.NONE && SystemClock.uptimeMillis() >= curtainPausedUntil) scan();
+            if (curtain.mode() == FeedCover.NONE && SystemClock.uptimeMillis() >= curtainPausedUntil) scan();
             handler.postDelayed(this, WATCHDOG);
         }
     };
@@ -157,10 +157,10 @@ public class BlockerService extends AccessibilityService
         super.onServiceConnected();
         prefs = getSharedPreferences(Rules.PREFS, MODE_PRIVATE);
         prefs.registerOnSharedPreferenceChangeListener(this);
-        curtain = new Curtain(this, this);
-        notice = new Notice(this);
-        roast = new Roast(this);
-        tabCover = new TabCover(this);
+        curtain = new FeedCover(this, this);
+        notice = new PopupMessage(this);
+        roast = new SwipeWarning(this);
+        tabCover = new ReelsTabCover(this);
         reload();
 
         ignoredForDiag.add(getPackageName());
@@ -185,7 +185,7 @@ public class BlockerService extends AccessibilityService
     }
 
     private void reload() {
-        L.init(this);
+        Language.init(this);
         List<Rules.Rule> r = Rules.load(prefs);
         Set<String> pk = new HashSet<String>();
         for (Rules.Rule rule : r) pk.addAll(rule.packages);
@@ -217,7 +217,7 @@ public class BlockerService extends AccessibilityService
         if (event == null) return;
         // La lista de ventanas cambió: si aparece el escritorio (gesto de salir), quitar la cortina ya
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-            if (curtain != null && curtain.mode() != Curtain.NONE && launcherVisible()) curtain.hide();
+            if (curtain != null && curtain.mode() != FeedCover.NONE && launcherVisible()) curtain.hide();
             if (tabCover != null && (tabCover.showing() || roast.showing()) && launcherVisible()) {
                 tabCover.hide();
                 if (roast.showing()) endRoast();
@@ -249,7 +249,7 @@ public class BlockerService extends AccessibilityService
         // Si cambias a otra app, quitar la cortina. Las notificaciones emergentes y el teclado
         // no cuentan (por eso desaparecía estando quieto); bajar la persiana de notificaciones
         // empieza con un toque fuera de la cortina, que ya la retira
-        if (curtain != null && curtain.mode() != Curtain.NONE
+        if (curtain != null && curtain.mode() != FeedCover.NONE
                 && event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && !pkg.equals(IG) && !isTransient(pkg)) {
             curtain.hide();
@@ -268,7 +268,7 @@ public class BlockerService extends AccessibilityService
         // Vídeo compartido: deslizar al siguiente acaba el permiso
         if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED
                 && pass.revocableBySwipe(pkg, SystemClock.uptimeMillis())
-                && SharedPass.isNextVideoSwipe(pkg, sourceId(event))) {
+                && SharedVideoPass.isNextVideoSwipe(pkg, sourceId(event))) {
             pass.revoke();
             startRoast(pkg);
             return;
@@ -276,7 +276,7 @@ public class BlockerService extends AccessibilityService
 
         if (pkg.equals(IG)) {
             settleRuns = 0;
-            if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED && curtain.mode() == Curtain.HOME_FEED) {
+            if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED && curtain.mode() == FeedCover.HOME_FEED) {
                 // Algo se ha desplazado: si es el feed (no la fila de historias), devolverlo arriba
                 long now = SystemClock.uptimeMillis();
                 if (now - lastScrollScan > 80) {
@@ -294,12 +294,12 @@ public class BlockerService extends AccessibilityService
                 String clicked = clickedId(event);
                 if (clicked.endsWith(":id/search_tab")) {
                     // Entrar en Explorar: comprobar casi al instante para taparlo antes de que se vea
-                    if (curtain.mode() == Curtain.HOME_FEED) curtain.hide();
+                    if (curtain.mode() == FeedCover.HOME_FEED) curtain.hide();
                     curtainPausedUntil = 0;
                     fastScans();
                     return;
                 }
-                if (curtain.mode() != Curtain.NONE) {
+                if (curtain.mode() != FeedCover.NONE) {
                     if (clicked.endsWith(":id/feed_tab")) {
                         // Tocar «Inicio» te deja en el inicio: la cortina se queda, solo se recoloca
                         handler.removeCallbacks(scanTask);
@@ -462,12 +462,12 @@ public class BlockerService extends AccessibilityService
 
         long now = SystemClock.uptimeMillis();
         boolean fromOtherApp = pkg.equals(foregroundPkg)
-                && SharedPass.openedFromOtherApp(prevFgPkg, now - fgEnteredAt, launcherPkgs, getPackageName());
+                && SharedVideoPass.openedFromOtherApp(prevFgPkg, now - fgEnteredAt, launcherPkgs, getPackageName());
         boolean fromIgChat = pkg.equals(IG) && igLastScreenWasChat;
         boolean fresh = !pass.isFor(pkg); // el aviso, solo la primera vez
         if (!pass.allows(pkg, url, fromOtherApp || fromIgChat, now)) return false;
         if (toast && fresh) {
-            notice.show(L.t("Sin Shorts: video someone sent you, allowed. Swiping to the next one is blocked.",
+            notice.show(Language.t("Sin Shorts: video someone sent you, allowed. Swiping to the next one is blocked.",
                     "Sin Shorts: vídeo que te han mandado, permitido. Pasar al siguiente está bloqueado."), 2600);
         }
         return true;
@@ -548,8 +548,8 @@ public class BlockerService extends AccessibilityService
         countBlock();
         if (toast) {
             notice.show(goHome && rule.type == Rules.APP
-                    ? L.t("Sin Shorts: app blocked", "Sin Shorts: app bloqueada")
-                    : L.t("Sin Shorts: short video blocked", "Sin Shorts: vídeo corto bloqueado"), 1800);
+                    ? Language.t("Sin Shorts: app blocked", "Sin Shorts: app bloqueada")
+                    : Language.t("Sin Shorts: short video blocked", "Sin Shorts: vídeo corto bloqueado"), 1800);
         }
         scheduleRecheck();
     }
@@ -684,7 +684,7 @@ public class BlockerService extends AccessibilityService
         }
         // Con la cortina del inicio puesta, si desaparece la barra de pestañas es que se está
         // abriendo algo a pantalla completa (una historia): quitarla ya, sin esperar al visor
-        if (curtain.mode() == Curtain.HOME_FEED && visible(root, "tab_bar") == null && visible(root, "feed_tab") == null) {
+        if (curtain.mode() == FeedCover.HOME_FEED && visible(root, "tab_bar") == null && visible(root, "feed_tab") == null) {
             curtain.hide();
             return;
         }
@@ -706,7 +706,7 @@ public class BlockerService extends AccessibilityService
                 int top = topLimit(win);
                 if (header != null) top = Math.max(top, boundsOf(header).bottom);
                 if (stories != null) top = Math.max(top, boundsOf(stories).bottom);
-                if (showCurtain(Curtain.HOME_FEED, new Rect(win.left, top, win.right, bottom))) {
+                if (showCurtain(FeedCover.HOME_FEED, new Rect(win.left, top, win.right, bottom))) {
                     // Solo las pestañas de abajo llevan zona de salida instantánea. La cabecera
                     // (+, corazón, mensajes, logo) queda libre: un toque y entras
                     if (SystemClock.uptimeMillis() >= overlaysFrozenUntil) {
@@ -727,11 +727,11 @@ public class BlockerService extends AccessibilityService
             boolean grid = visible(root, "grid_card_layout_container") != null;
             // Tapar en cuanto aparece la cabecera de Explorar (sin esperar a que cargue la
             // cuadrícula) y mantenerla puesta mientras sigas ahí sin escribir: sin parpadeos
-            if (!typing && (grid || bar != null || curtain.mode() == Curtain.EXPLORE)) {
+            if (!typing && (grid || bar != null || curtain.mode() == FeedCover.EXPLORE)) {
                 int top = topLimit(win);
                 if (bar != null) top = Math.max(top, boundsOf(bar).bottom);
                 else if (field != null) top = Math.max(top, boundsOf(field).bottom);
-                showCurtain(Curtain.EXPLORE, new Rect(win.left, top, win.right, bottom));
+                showCurtain(FeedCover.EXPLORE, new Rect(win.left, top, win.right, bottom));
                 return;
             }
         }
@@ -754,13 +754,13 @@ public class BlockerService extends AccessibilityService
         }
         // Saliendo de Instagram: sigue enviando avisos un rato desde el fondo; no tapar el escritorio
         if ((!foregroundPkg.isEmpty() && !IG.equals(foregroundPkg))
-                || (curtain.mode() == Curtain.NONE && launcherVisible())) {
+                || (curtain.mode() == FeedCover.NONE && launcherVisible())) {
             curtain.hide();
             return false;
         }
         // Acabas de volver a Instagram: no tapar encima de su animación de zoom
         long sinceEnter = SystemClock.uptimeMillis() - igEnteredAt;
-        if (curtain.mode() == Curtain.NONE && sinceEnter < ENTER_ANIMATION) {
+        if (curtain.mode() == FeedCover.NONE && sinceEnter < ENTER_ANIMATION) {
             handler.removeCallbacks(settleTask);
             handler.postDelayed(settleTask, ENTER_ANIMATION - sinceEnter + 20);
             return false;
@@ -862,7 +862,7 @@ public class BlockerService extends AccessibilityService
 
     /** Paquetes que aparecen por encima sin que hayas cambiado de app. */
     private boolean isTransient(String pkg) {
-        return SharedPass.isTransient(pkg, getPackageName());
+        return SharedVideoPass.isTransient(pkg, getPackageName());
     }
 
     /**
@@ -873,7 +873,7 @@ public class BlockerService extends AccessibilityService
     private static final long SOFT_HIDE_CONFIRM = 300;
 
     private void softHide() {
-        if (curtain.mode() == Curtain.NONE) {
+        if (curtain.mode() == FeedCover.NONE) {
             softHideSince = 0;
             return;
         }
@@ -1015,13 +1015,13 @@ public class BlockerService extends AccessibilityService
      */
     private void outsideCheck() {
         handler.removeCallbacks(outsideTick);
-        if (curtain.mode() == Curtain.NONE) return;
+        if (curtain.mode() == FeedCover.NONE) return;
         if (launcherVisible()) {
             curtain.hide();
             return;
         }
         scan();
-        if (curtain.mode() != Curtain.NONE && SystemClock.uptimeMillis() < outsideWatchUntil) {
+        if (curtain.mode() != FeedCover.NONE && SystemClock.uptimeMillis() < outsideWatchUntil) {
             handler.postDelayed(outsideTick, OUTSIDE_TICK);
         }
     }
@@ -1045,7 +1045,7 @@ public class BlockerService extends AccessibilityService
     private final Runnable anchorTask = new Runnable() {
         @Override
         public void run() {
-            if (curtain.mode() != Curtain.HOME_FEED) return;
+            if (curtain.mode() != FeedCover.HOME_FEED) return;
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root == null) return;
             AccessibilityNodeInfo list = feedList(root);
@@ -1166,13 +1166,13 @@ public class BlockerService extends AccessibilityService
                 }, 700);
                 return;
             }
-            recordDebug(L.t("Header main_feed_action_bar not found.\n", "No se encontró la cabecera main_feed_action_bar.\n") + describe(root, 60));
+            recordDebug(Language.t("Header main_feed_action_bar not found.\n", "No se encontró la cabecera main_feed_action_bar.\n") + describe(root, 60));
             manualFollowingHint();
             return;
         }
         AccessibilityNodeInfo logo = findLogo(header);
         if (logo == null) {
-            recordDebug(L.t("Logo not found in the header.\n", "No se encontró el logo en la cabecera.\n") + describe(header, 40));
+            recordDebug(Language.t("Logo not found in the header.\n", "No se encontró el logo en la cabecera.\n") + describe(header, 40));
             manualFollowingHint();
             return;
         }
@@ -1182,7 +1182,7 @@ public class BlockerService extends AccessibilityService
             manualFollowingHint();
             return;
         }
-        final String headerInfo = L.t("Logo tapped: ", "Logo tocado: ") + nodeLine(logo) + "\n" + describe(header, 30);
+        final String headerInfo = Language.t("Logo tapped: ", "Logo tocado: ") + nodeLine(logo) + "\n" + describe(header, 30);
         MenuAttempt m = new MenuAttempt();
         m.deadline = SystemClock.uptimeMillis() + 3200;
         m.started = SystemClock.uptimeMillis();
@@ -1253,9 +1253,9 @@ public class BlockerService extends AccessibilityService
                     retry();
                     return;
                 }
-                recordDebug(L.t("“Following” didn’t open after tapping the logo (taps on the option: ",
+                recordDebug(Language.t("“Following” didn’t open after tapping the logo (taps on the option: ",
                         "No se abrió «Siguiendo» tras tocar el logo (toques en la opción: ") + m.taps + ").\n"
-                        + m.headerInfo + L.t("\nWindows:\n", "\nVentanas:\n") + describeWindows());
+                        + m.headerInfo + Language.t("\nWindows:\n", "\nVentanas:\n") + describeWindows());
                 manualFollowingHint();
             }
 
@@ -1454,14 +1454,14 @@ public class BlockerService extends AccessibilityService
         try {
             for (AccessibilityWindowInfo w : getWindows()) {
                 AccessibilityNodeInfo r = w.getRoot();
-                sb.append(L.t("· window type ", "· ventana tipo ")).append(w.getType()).append(' ')
+                sb.append(Language.t("· window type ", "· ventana tipo ")).append(w.getType()).append(' ')
                         .append(r != null && r.getPackageName() != null ? r.getPackageName() : "?").append('\n');
                 if (r != null && r.getPackageName() != null && IG.equals(r.getPackageName().toString())) {
                     sb.append(describe(r, 25));
                 }
             }
         } catch (Exception e) {
-            sb.append(L.t("(couldn’t read the windows)\n", "(no se pudieron leer las ventanas)\n"));
+            sb.append(Language.t("(couldn’t read the windows)\n", "(no se pudieron leer las ventanas)\n"));
         }
         return sb.toString();
     }
@@ -1469,9 +1469,9 @@ public class BlockerService extends AccessibilityService
     /** Guarda el intento fallido para verlo en el modo diagnóstico (no sale del teléfono). */
     private void recordDebug(String text) {
         String stamp = new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date());
-        getSharedPreferences(Diagnostics.PREFS, MODE_PRIVATE).edit()
-                .putString(Diagnostics.FOLLOWING_DEBUG, stamp + "\n" + text)
-                .putLong(Diagnostics.FOLLOWING_DEBUG + Diagnostics.TIME_SUFFIX, System.currentTimeMillis())
+        getSharedPreferences(DiagnosticLog.PREFS, MODE_PRIVATE).edit()
+                .putString(DiagnosticLog.FOLLOWING_DEBUG, stamp + "\n" + text)
+                .putLong(DiagnosticLog.FOLLOWING_DEBUG + DiagnosticLog.TIME_SUFFIX, System.currentTimeMillis())
                 .apply();
     }
 
@@ -1486,7 +1486,7 @@ public class BlockerService extends AccessibilityService
     }
 
     private void manualFollowingHint() {
-        notice.show(L.t("Tap the Instagram logo at the top and choose “Following”",
+        notice.show(Language.t("Tap the Instagram logo at the top and choose “Following”",
                 "Toca el logo de Instagram arriba y elige «Siguiendo»"), 3500);
     }
 
@@ -1499,7 +1499,7 @@ public class BlockerService extends AccessibilityService
         if (field == null) field = visible(root, "explore_action_bar");
         pauseCurtain(1500);
         if (field == null || !click(field)) {
-            notice.show(L.t("Tap the search bar at the top", "Toca la barra de búsqueda de arriba"), 2500);
+            notice.show(Language.t("Tap the search bar at the top", "Toca la barra de búsqueda de arriba"), 2500);
         }
     }
 
@@ -1542,7 +1542,7 @@ public class BlockerService extends AccessibilityService
                     CharSequence t = n.getText();
                     String label = d != null ? d.toString() : (t != null ? t.toString() : "");
                     if (label.length() > 40) label = label.substring(0, 40) + "…";
-                    selected.add((shortId != null ? shortId : L.t("(no id)", "(sin id)")) + (label.length() > 0 ? "  «" + label + "»" : ""));
+                    selected.add((shortId != null ? shortId : Language.t("(no id)", "(sin id)")) + (label.length() > 0 ? "  «" + label + "»" : ""));
                 }
                 for (int i = 0; i < n.getChildCount(); i++) {
                     AccessibilityNodeInfo c = n.getChild(i);
@@ -1556,15 +1556,15 @@ public class BlockerService extends AccessibilityService
         sb.append(new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()))
                 .append("  ·  ").append(ids.size()).append(" IDs\n");
         if (!selected.isEmpty()) {
-            sb.append(L.t("Selected (active tab):\n", "Seleccionado (pestaña activa):\n"));
+            sb.append(Language.t("Selected (active tab):\n", "Seleccionado (pestaña activa):\n"));
             for (String s : selected) sb.append("  ").append(s).append('\n');
         }
-        sb.append(L.t("Visible IDs:\n", "IDs visibles:\n"));
+        sb.append(Language.t("Visible IDs:\n", "IDs visibles:\n"));
         for (String s : ids) sb.append("  ").append(s).append('\n');
 
-        getSharedPreferences(Diagnostics.PREFS, MODE_PRIVATE).edit()
+        getSharedPreferences(DiagnosticLog.PREFS, MODE_PRIVATE).edit()
                 .putString(pkg, sb.toString())
-                .putLong(pkg + Diagnostics.TIME_SUFFIX, System.currentTimeMillis())
+                .putLong(pkg + DiagnosticLog.TIME_SUFFIX, System.currentTimeMillis())
                 .apply();
     }
 
