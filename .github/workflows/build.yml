@@ -16,7 +16,16 @@ jobs:
       - name: Compilar
         env:
           KS_PASS: ${{ secrets.KS_PASS || 'sinshorts' }}
-        run: ./build.sh
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          # Same key every run, so a new APK installs over the old one
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > sinshorts.keystore
+          else
+            echo "::warning::No KEYSTORE_BASE64 secret: this APK is signed with a throwaway key and cannot update an installed copy"
+          fi
+          ./build.sh
+          apksigner verify --print-certs build/SinShorts.apk
       - uses: actions/upload-artifact@v7
         with:
           name: SinShorts-apk
