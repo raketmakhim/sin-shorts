@@ -1,13 +1,13 @@
 package io.github.sinshorts;
 
-import io.github.sinshorts.core.Diagnostics;
-import io.github.sinshorts.core.L;
+import io.github.sinshorts.core.DiagnosticLog;
+import io.github.sinshorts.core.Language;
 import io.github.sinshorts.core.Pause;
 import io.github.sinshorts.core.Rules;
 import io.github.sinshorts.ui.OnboardingActivity;
 import io.github.sinshorts.ui.PauseActivity;
-import io.github.sinshorts.ui.Setup;
-import io.github.sinshorts.ui.Ui;
+import io.github.sinshorts.ui.SystemSettings;
+import io.github.sinshorts.ui.Widgets;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -41,7 +41,7 @@ import java.util.Map;
 public class MainActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     private SharedPreferences prefs;
-    private Ui ui;
+    private Widgets ui;
 
     private TextView statusTitle, statusBody, countText, diagOutput, customFeedback;
     private View statusDot;
@@ -78,14 +78,14 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        L.init(this);
-        createdInSpanish = L.es();
+        Language.init(this);
+        createdInSpanish = Language.es();
         prefs = getSharedPreferences(Rules.PREFS, MODE_PRIVATE);
         Pause.migrate(this);
-        ui = new Ui(this);
+        ui = new Widgets(this);
 
         // La primera vez, la guía de configuración va delante
-        if (state == null && !prefs.getBoolean(Setup.KEY_ONBOARDING_DONE, false)) {
+        if (state == null && !prefs.getBoolean(SystemSettings.KEY_ONBOARDING_DONE, false)) {
             startActivity(new Intent(this, OnboardingActivity.class));
         }
 
@@ -99,7 +99,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
         // ---- Cabecera
         page.addView(ui.text("Sin Shorts", 30, ui.fg, true));
-        TextView sub = ui.text(L.t("Blocks Shorts, Reels and Spotlight. Everything else in each app keeps working.",
+        TextView sub = ui.text(Language.t("Blocks Shorts, Reels and Spotlight. Everything else in each app keeps working.",
                 "Bloquea Shorts, Reels y Spotlight. El resto de cada app sigue funcionando."), 15, ui.fgMuted, false);
         sub.setPadding(0, ui.dp(4), 0, ui.dp(18));
         page.addView(sub);
@@ -118,7 +118,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         statusBody = ui.text("", 14, ui.fgMuted, false);
         statusBody.setPadding(0, ui.dp(6), 0, 0);
         status.addView(statusBody);
-        fixButton = ui.primary(L.t("Set up now", "Configurar ahora"));
+        fixButton = ui.primary(Language.t("Set up now", "Configurar ahora"));
         fixButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -167,7 +167,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         main.addView(countText);
 
         // ---- Categorías
-        section(page, L.t("What to block", "Qué bloquear"));
+        section(page, Language.t("What to block", "Qué bloquear"));
         LinearLayout cats = ui.card(page);
         for (int i = 0; i < Rules.CATEGORIES.length; i++) {
             Rules.Category c = Rules.CATEGORIES[i];
@@ -176,26 +176,26 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         }
 
         // ---- Opciones
-        section(page, L.t("Options", "Opciones"));
+        section(page, Language.t("Options", "Opciones"));
         LinearLayout opts = ui.card(page);
         // Idioma de la app
         LinearLayout langRow = new LinearLayout(this);
         langRow.setGravity(Gravity.CENTER_VERTICAL);
-        langRow.addView(ui.text(L.t("Language", "Idioma"), 16, ui.fg, false), ui.weight());
+        langRow.addView(ui.text(Language.t("Language", "Idioma"), 16, ui.fg, false), ui.weight());
         langRow.addView(langButton("English", false));
         langRow.addView(langButton("Español", true));
         opts.addView(langRow, ui.fullWidth(0));
         ui.divider(opts);
-        toggle(opts, L.t("Allow videos people send you", "Permitir los vídeos que te mandan"),
-                L.t("A Reel, Short or TikTok opened from a chat or another app can be watched. Swiping to the next one is blocked.",
+        toggle(opts, Language.t("Allow videos people send you", "Permitir los vídeos que te mandan"),
+                Language.t("A Reel, Short or TikTok opened from a chat or another app can be watched. Swiping to the next one is blocked.",
                         "Un Reel, Short o TikTok abierto desde una conversación u otra app se puede ver. Pasar al siguiente está bloqueado."),
                 Rules.KEY_SHARED, true);
         ui.divider(opts);
-        toggle(opts, L.t("Notify when blocking", "Avisar al bloquear"), L.t("Shows a short message each time it takes you out of a short video.",
+        toggle(opts, Language.t("Notify when blocking", "Avisar al bloquear"), Language.t("Shows a short message each time it takes you out of a short video.",
                         "Muestra un mensaje breve cada vez que te saca de un vídeo corto."),
                 Rules.KEY_TOAST, true);
         ui.divider(opts);
-        Button guide = ui.button(L.t("Repeat the setup guide", "Repetir la configuración guiada"));
+        Button guide = ui.button(Language.t("Repeat the setup guide", "Repetir la configuración guiada"));
         guide.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         guide.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -206,9 +206,9 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         opts.addView(guide, ui.fullWidth(0));
 
         // ---- Reglas personalizadas
-        section(page, L.t("Custom rules", "Reglas personalizadas"));
+        section(page, Language.t("Custom rules", "Reglas personalizadas"));
         LinearLayout custom = ui.card(page);
-        custom.addView(ui.text(L.t("If an app changes and stops being blocked, add a rule here with the ID you see in diagnostic mode. "
+        custom.addView(ui.text(Language.t("If an app changes and stops being blocked, add a rule here with the ID you see in diagnostic mode. "
                         + "Format: package | type:value. Types: id, idsel (selected tab), text, textsel, url, app.",
                 "Si una app cambia y deja de bloquearse, añade aquí una regla con el ID que veas en el modo diagnóstico. "
                         + "Formato: paquete | tipo:valor. Tipos: id, idsel (pestaña seleccionada), text, textsel, url, app."), 14, ui.fgMuted, false));
@@ -228,7 +228,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         custom.addView(customRules, ui.fullWidth(8));
         customFeedback = ui.text("", 13, ui.fgMuted, false);
         custom.addView(customFeedback);
-        Button save = ui.button(L.t("Save rules", "Guardar reglas"));
+        Button save = ui.button(Language.t("Save rules", "Guardar reglas"));
         save.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -236,7 +236,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                 prefs.edit().putString(Rules.KEY_CUSTOM, t).apply();
                 int bad = Rules.countInvalid(t);
                 customFeedback.setTextColor(bad == 0 ? ui.ok : ui.warn);
-                customFeedback.setText(bad == 0 ? L.t("Saved.", "Guardado.") : L.t(
+                customFeedback.setText(bad == 0 ? Language.t("Saved.", "Guardado.") : Language.t(
                         "Saved, but " + bad + (bad == 1 ? " line is" : " lines are") + " not in a valid format and will be ignored.",
                         "Guardado, pero " + bad + (bad == 1 ? " línea no tiene" : " líneas no tienen")
                                 + " un formato válido y se ignora" + (bad == 1 ? "." : "n.")));
@@ -245,19 +245,19 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         custom.addView(save);
 
         // ---- Diagnóstico
-        section(page, L.t("Diagnostic mode", "Modo diagnóstico"));
+        section(page, Language.t("Diagnostic mode", "Modo diagnóstico"));
         LinearLayout diag = ui.card(page);
-        diag.addView(ui.text(L.t("Turn it on, open the section you want to block (for example, the Reels tab) and come back here: "
+        diag.addView(ui.text(Language.t("Turn it on, open the section you want to block (for example, the Reels tab) and come back here: "
                         + "you’ll see the IDs on that screen. Whatever is marked “Selected” is usually the active tab, ideal for an idsel rule. "
                         + "Everything stays on the phone. Turn it off when you’re done.",
                 "Actívalo, abre la sección que quieras bloquear (por ejemplo, la pestaña Reels) y vuelve aquí: "
                         + "verás los IDs de esa pantalla. Lo marcado como «Seleccionado» suele ser la pestaña activa, ideal para una regla idsel. "
                         + "Todo se queda en el teléfono. Apágalo cuando termines."), 14, ui.fgMuted, false));
-        toggle(diag, L.t("Capture screen IDs", "Capturar IDs de pantalla"), null, Rules.KEY_DIAG, false);
+        toggle(diag, Language.t("Capture screen IDs", "Capturar IDs de pantalla"), null, Rules.KEY_DIAG, false);
         LinearLayout diagButtons = new LinearLayout(this);
-        Button refresh = ui.button(L.t("Refresh", "Actualizar"));
-        Button copy = ui.button(L.t("Copy", "Copiar"));
-        Button clear = ui.button(L.t("Clear", "Borrar"));
+        Button refresh = ui.button(Language.t("Refresh", "Actualizar"));
+        Button copy = ui.button(Language.t("Copy", "Copiar"));
+        Button clear = ui.button(Language.t("Clear", "Borrar"));
         diagButtons.addView(refresh, ui.weight());
         diagButtons.addView(copy, ui.weight());
         diagButtons.addView(clear, ui.weight());
@@ -278,18 +278,18 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             public void onClick(View v) {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(ClipData.newPlainText("Sin Shorts diagnostics", diagOutput.getText()));
-                Toast.makeText(MainActivity.this, L.t("Copied", "Copiado"), Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, Language.t("Copied", "Copiado"), Toast.LENGTH_SHORT).show();
             }
         });
         clear.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Diagnostics.clear(MainActivity.this);
+                DiagnosticLog.clear(MainActivity.this);
                 refreshDiagnostics();
             }
         });
 
-        TextView footer = ui.text(L.t("No Internet permission: nothing leaves your phone. Open source, MIT licence.",
+        TextView footer = ui.text(Language.t("No Internet permission: nothing leaves your phone. Open source, MIT licence.",
                 "Sin permiso de Internet: nada sale de tu teléfono. Código abierto, licencia MIT."), 13, ui.fgMuted, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, ui.dp(24), 0, 0);
@@ -300,8 +300,8 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     protected void onResume() {
         super.onResume();
         // Si se cambió el idioma en la guía, volver a construir la pantalla
-        L.init(this);
-        if (L.es() != createdInSpanish) {
+        Language.init(this);
+        if (Language.es() != createdInSpanish) {
             recreate();
             return;
         }
@@ -332,20 +332,20 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     }
 
     private void refreshStatus() {
-        boolean on = Setup.serviceEnabled(this);
+        boolean on = SystemSettings.serviceEnabled(this);
         boolean active = on && !Pause.isPaused(this);
         statusDot.setBackground(ui.dot(active ? ui.ok : ui.warn));
         if (!on) {
-            statusTitle.setText(L.t("Protection needs to be turned on", "Falta activar la protección"));
-            statusBody.setText(L.t("Without the accessibility service nothing can be blocked. The guide walks you through it.",
+            statusTitle.setText(Language.t("Protection needs to be turned on", "Falta activar la protección"));
+            statusBody.setText(Language.t("Without the accessibility service nothing can be blocked. The guide walks you through it.",
                     "Sin el servicio de accesibilidad no se puede bloquear nada. La guía te lleva paso a paso."));
         } else if (!active) {
-            statusTitle.setText(L.t("Paused", "En pausa"));
-            statusBody.setText(L.t("Blocking comes back on by itself when the pause ends.",
+            statusTitle.setText(Language.t("Paused", "En pausa"));
+            statusBody.setText(Language.t("Blocking comes back on by itself when the pause ends.",
                     "El bloqueo vuelve solo cuando acaba la pausa."));
         } else {
-            statusTitle.setText(L.t("Protection active", "Protección activa"));
-            statusBody.setText(L.t("It works on its own in the background. You don’t need to keep the app open.",
+            statusTitle.setText(Language.t("Protection active", "Protección activa"));
+            statusBody.setText(Language.t("It works on its own in the background. You don’t need to keep the app open.",
                     "Funciona sola en segundo plano. No hace falta tener la app abierta."));
         }
         fixButton.setVisibility(on ? View.GONE : View.VISIBLE);
@@ -357,15 +357,15 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         if (left > 0) {
             int mins = (int) Math.ceil(left / 60_000.0);
             String at = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(Pause.until(this)));
-            pauseTitle.setText(L.t("Paused · back at " + at, "En pausa · vuelve a las " + at));
-            pauseBody.setText(L.t(mins + (mins == 1 ? " minute" : " minutes") + " left. Blocking comes back on by itself.",
+            pauseTitle.setText(Language.t("Paused · back at " + at, "En pausa · vuelve a las " + at));
+            pauseBody.setText(Language.t(mins + (mins == 1 ? " minute" : " minutes") + " left. Blocking comes back on by itself.",
                     "Queda" + (mins == 1 ? " 1 minuto" : "n " + mins + " minutos") + ". El bloqueo vuelve solo."));
             chips.setVisibility(View.GONE);
-            pauseButton.setText(L.t("Resume blocking now", "Volver a bloquear ya"));
+            pauseButton.setText(Language.t("Resume blocking now", "Volver a bloquear ya"));
         } else {
             int sel = Pause.minutes(this);
-            pauseTitle.setText(L.t("Need a break?", "¿Necesitas un respiro?"));
-            pauseBody.setText(L.t("Blocking can’t be turned off, only paused. It comes back on by itself, and pausing takes a 30-second wait.",
+            pauseTitle.setText(Language.t("Need a break?", "¿Necesitas un respiro?"));
+            pauseBody.setText(Language.t("Blocking can’t be turned off, only paused. It comes back on by itself, and pausing takes a 30-second wait.",
                     "El bloqueo no se apaga, solo se pausa. Vuelve solo, y pausarlo requiere esperar 30 segundos."));
             chips.setVisibility(View.VISIBLE);
             for (int i = 0; i < chips.getChildCount(); i++) {
@@ -375,7 +375,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                 b.setTextColor(on ? ui.accent : ui.fgMuted);
                 b.setBackground(on ? ui.rounded(ui.dark ? 0x22FF6B6E : 0x14E5383B, 18) : null);
             }
-            pauseButton.setText(L.t("Pause for " + sel + " min", "Pausar " + sel + " min"));
+            pauseButton.setText(Language.t("Pause for " + sel + " min", "Pausar " + sel + " min"));
         }
     }
 
@@ -402,21 +402,21 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date());
         int c = today.equals(prefs.getString(Rules.KEY_COUNT_DAY, "")) ? prefs.getInt(Rules.KEY_COUNT, 0) : 0;
         int total = prefs.getInt(Rules.KEY_TOTAL, 0);
-        countText.setText(L.t("Blocked today: " + c + "   ·   Total: " + total, "Bloqueados hoy: " + c + "   ·   En total: " + total));
+        countText.setText(Language.t("Blocked today: " + c + "   ·   Total: " + total, "Bloqueados hoy: " + c + "   ·   En total: " + total));
     }
 
     private void refreshDiagnostics() {
-        List<Diagnostics.Entry> list = Diagnostics.recent(this, 5);
+        List<DiagnosticLog.Entry> list = DiagnosticLog.recent(this, 5);
         if (list.isEmpty()) {
             diagOutput.setText(prefs.getBoolean(Rules.KEY_DIAG, false)
-                    ? L.t("No captures yet. Open another app, browse a little and come back.", "Aún no hay capturas. Abre otra app, navega un poco y vuelve.")
-                    : L.t("No captures.", "Sin capturas."));
+                    ? Language.t("No captures yet. Open another app, browse a little and come back.", "Aún no hay capturas. Abre otra app, navega un poco y vuelve.")
+                    : Language.t("No captures.", "Sin capturas."));
             return;
         }
         StringBuilder sb = new StringBuilder();
-        for (Diagnostics.Entry e : list) {
-            String name = Diagnostics.FOLLOWING_DEBUG.equals(e.pkg)
-                    ? L.t("Sin Shorts · “Open Following” failure", "Sin Shorts · fallo al abrir Siguiendo")
+        for (DiagnosticLog.Entry e : list) {
+            String name = DiagnosticLog.FOLLOWING_DEBUG.equals(e.pkg)
+                    ? Language.t("Sin Shorts · “Open Following” failure", "Sin Shorts · fallo al abrir Siguiendo")
                     : FRIENDLY.containsKey(e.pkg) ? FRIENDLY.get(e.pkg) + " (" + e.pkg + ")" : e.pkg;
             sb.append("━━ ").append(name).append('\n').append(e.text).append('\n');
         }
@@ -424,7 +424,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     }
 
     private Button langButton(String label, final boolean spanish) {
-        boolean on = L.es() == spanish;
+        boolean on = Language.es() == spanish;
         Button b = on ? ui.primary(label) : ui.button(label);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         b.setMinHeight(ui.dp(38));
@@ -432,8 +432,8 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (L.es() == spanish) return;
-                L.set(MainActivity.this, spanish);
+                if (Language.es() == spanish) return;
+                Language.set(MainActivity.this, spanish);
                 recreate();
             }
         });

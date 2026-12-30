@@ -19,22 +19,22 @@ public final class LogicTest {
         System.out.println((ok ? "PASS  " : "FAIL  ") + name + (ok ? "" : "  (expected " + expected + ", got " + actual + ")"));
     }
 
-    private static SharedPass granted(String pkg, String url) {
-        SharedPass p = new SharedPass();
+    private static SharedVideoPass granted(String pkg, String url) {
+        SharedVideoPass p = new SharedVideoPass();
         p.allows(pkg, url, true, 10_000);
         return p;
     }
 
     public static void main(String[] args) {
         System.out.println("Shared videos");
-        check("not allowed if nobody sent it", false, new SharedPass().allows(IG, null, false, 10_000));
-        check("allowed from a chat or another app", true, new SharedPass().allows(IG, null, true, 10_000));
+        check("not allowed if nobody sent it", false, new SharedVideoPass().allows(IG, null, false, 10_000));
+        check("allowed from a chat or another app", true, new SharedVideoPass().allows(IG, null, true, 10_000));
         check("stays allowed while you watch it", true, granted(IG, null).allows(IG, null, false, 99_000));
         check("does not carry to another app", false, granted(IG, null).allows(YT, null, false, 11_000));
 
         check("swipe ignored in the first 1.2 s", false, granted(IG, null).revocableBySwipe(IG, 11_200));
         check("swipe counts after 1.2 s", true, granted(IG, null).revocableBySwipe(IG, 11_201));
-        SharedPass p = granted(IG, null);
+        SharedVideoPass p = granted(IG, null);
         p.revoke();
         check("blocked after swiping on", false, p.allows(IG, null, true, 20_000));
 
@@ -54,18 +54,18 @@ public final class LogicTest {
         check("browser: new address is blocked", false, granted(CHROME, "a").allows(CHROME, "b", false, 20_000));
         check("browser: swiping does not end it", false, granted(CHROME, "a").revocableBySwipe(CHROME, 20_000));
 
-        check("came from WhatsApp", true, SharedPass.openedFromOtherApp("com.whatsapp", 3999, LAUNCHERS, OWN));
-        check("too long after arriving", false, SharedPass.openedFromOtherApp("com.whatsapp", 4000, LAUNCHERS, OWN));
-        check("opened from the home screen", false, SharedPass.openedFromOtherApp("launcher", 0, LAUNCHERS, OWN));
-        check("no previous app", false, SharedPass.openedFromOtherApp("", 0, LAUNCHERS, OWN));
-        check("came from Sin Shorts itself", false, SharedPass.openedFromOtherApp(OWN, 0, LAUNCHERS, OWN));
-        check("keyboard is not another app", false, SharedPass.openedFromOtherApp("x.inputmethod", 0, LAUNCHERS, OWN));
+        check("came from WhatsApp", true, SharedVideoPass.openedFromOtherApp("com.whatsapp", 3999, LAUNCHERS, OWN));
+        check("too long after arriving", false, SharedVideoPass.openedFromOtherApp("com.whatsapp", 4000, LAUNCHERS, OWN));
+        check("opened from the home screen", false, SharedVideoPass.openedFromOtherApp("launcher", 0, LAUNCHERS, OWN));
+        check("no previous app", false, SharedVideoPass.openedFromOtherApp("", 0, LAUNCHERS, OWN));
+        check("came from Sin Shorts itself", false, SharedVideoPass.openedFromOtherApp(OWN, 0, LAUNCHERS, OWN));
+        check("keyboard is not another app", false, SharedVideoPass.openedFromOtherApp("x.inputmethod", 0, LAUNCHERS, OWN));
 
-        check("Instagram: Reel swipe", true, SharedPass.isNextVideoSwipe(IG, IG + ":id/clips_viewer_view_pager"));
-        check("Instagram: scrolling comments", false, SharedPass.isNextVideoSwipe(IG, IG + ":id/comments_list"));
-        check("YouTube: Shorts swipe", true, SharedPass.isNextVideoSwipe(YT, YT + ":id/reel_recycler"));
-        check("YouTube: unknown view", false, SharedPass.isNextVideoSwipe(YT, null));
-        check("TikTok: any scroll", true, SharedPass.isNextVideoSwipe("com.zhiliaoapp.musically", null));
+        check("Instagram: Reel swipe", true, SharedVideoPass.isNextVideoSwipe(IG, IG + ":id/clips_viewer_view_pager"));
+        check("Instagram: scrolling comments", false, SharedVideoPass.isNextVideoSwipe(IG, IG + ":id/comments_list"));
+        check("YouTube: Shorts swipe", true, SharedVideoPass.isNextVideoSwipe(YT, YT + ":id/reel_recycler"));
+        check("YouTube: unknown view", false, SharedVideoPass.isNextVideoSwipe(YT, null));
+        check("TikTok: any scroll", true, SharedVideoPass.isNextVideoSwipe("com.zhiliaoapp.musically", null));
 
         System.out.println("Blocking");
         BlockPolicy b = new BlockPolicy();

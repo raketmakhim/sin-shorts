@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Capturas del modo diagnóstico, guardadas por app. */
-public final class Diagnostics {
+public final class DiagnosticLog {
 
     public static final String PREFS = "sinshorts_diag";
     public static final String TIME_SUFFIX = "#time";
@@ -28,7 +28,7 @@ public final class Diagnostics {
         }
     }
 
-    private Diagnostics() {
+    private DiagnosticLog() {
     }
 
     /** Las capturas más recientes primero. */

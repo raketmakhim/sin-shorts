@@ -15,13 +15,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** Colores y piezas de interfaz compartidas por las pantallas de la app. */
-public final class Ui {
+public final class Widgets {
 
     public final Activity a;
     public final boolean dark;
     public final int fg, fgMuted, cardBg, accent, onAccent, ok, warn, line;
 
-    public Ui(Activity a) {
+    public Widgets(Activity a) {
         this.a = a;
         dark = (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;

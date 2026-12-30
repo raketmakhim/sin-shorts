@@ -6,12 +6,12 @@ import android.content.Context;
  * Language of the app's own texts. English by default; Spanish can be chosen
  * inside the app (setup wizard and Options), independently of the phone language.
  */
-public final class L {
+public final class Language {
 
     public static final String KEY = "lang";
     private static volatile boolean es;
 
-    private L() {
+    private Language() {
     }
 
     /** Reads the saved choice. Call it before building any screen. */

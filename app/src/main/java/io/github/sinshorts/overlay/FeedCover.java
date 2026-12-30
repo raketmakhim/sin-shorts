@@ -1,6 +1,6 @@
 package io.github.sinshorts.overlay;
 
-import io.github.sinshorts.core.L;
+import io.github.sinshorts.core.Language;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -21,7 +21,7 @@ import android.widget.TextView;
  * Explorar de Instagram) y bloquea el scroll ahí, dejando libre el resto de la pantalla.
  * Usa la capa propia de los servicios de accesibilidad, así que no necesita permisos extra.
  */
-public final class Curtain {
+public final class FeedCover {
 
     public static final int NONE = 0, HOME_FEED = 1, EXPLORE = 2;
 
@@ -61,7 +61,7 @@ public final class Curtain {
 
     private final Rect bounds = new Rect();
 
-    public Curtain(AccessibilityService service, Actions actions) {
+    public FeedCover(AccessibilityService service, Actions actions) {
         this.service = service;
         this.actions = actions;
         this.wm = (WindowManager) service.getSystemService(Context.WINDOW_SERVICE);
@@ -337,18 +337,18 @@ public final class Curtain {
 
         box.addView(label("SIN SHORTS", 12, accent, true));
         boolean home = m == HOME_FEED;
-        TextView title = label(home ? L.t("Only people you follow", "Solo tus seguidos") : L.t("Explore is covered", "Explorar está tapado"), 22, fg, true);
+        TextView title = label(home ? Language.t("Only people you follow", "Solo tus seguidos") : Language.t("Explore is covered", "Explorar está tapado"), 22, fg, true);
         title.setPadding(0, dp(8), 0, dp(8));
         box.addView(title);
         box.addView(label(home
-                ? L.t("Home mixes in endless suggested posts. “Following” shows only the people you follow, in order, and it ends.",
+                ? Language.t("Home mixes in endless suggested posts. “Following” shows only the people you follow, in order, and it ends.",
                         "El inicio mezcla publicaciones sugeridas sin fin. En «Siguiendo» ves solo a quien sigues, en orden, y se termina.")
-                : L.t("This is only content from accounts you don’t follow. You can still search for people with the bar above.",
+                : Language.t("This is only content from accounts you don’t follow. You can still search for people with the bar above.",
                         "Aquí solo hay contenido de cuentas que no sigues. Puedes seguir buscando personas con la barra de arriba."),
                 15, muted, false));
 
         Button b = new Button(service, null, android.R.attr.borderlessButtonStyle);
-        b.setText(home ? L.t("Open Following", "Abrir Siguiendo") : L.t("Search", "Buscar"));
+        b.setText(home ? Language.t("Open Following", "Abrir Siguiendo") : Language.t("Search", "Buscar"));
         b.setAllCaps(false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         b.setTypeface(Typeface.DEFAULT_BOLD);
@@ -372,7 +372,7 @@ public final class Curtain {
         box.addView(b, lp);
 
         if (home) {
-            TextView hint = label(L.t("Or tap the Instagram logo at the top › Following. Stories and messages are still up there.",
+            TextView hint = label(Language.t("Or tap the Instagram logo at the top › Following. Stories and messages are still up there.",
                     "También: toca el logo de Instagram arriba › Siguiendo. Historias y mensajes siguen arriba."),
                     13, muted, false);
             hint.setPadding(0, dp(16), 0, 0);

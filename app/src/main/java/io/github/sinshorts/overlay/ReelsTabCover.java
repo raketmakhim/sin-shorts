@@ -10,14 +10,14 @@ import android.view.View;
 import android.view.WindowManager;
 
 /** Opaque patch over Instagram's Reels tab button, so there is nothing to see or tap. */
-public final class TabCover {
+public final class ReelsTabCover {
 
     private final AccessibilityService service;
     private final WindowManager wm;
     private View view;
     private Rect shown;
 
-    public TabCover(AccessibilityService service) {
+    public ReelsTabCover(AccessibilityService service) {
         this.service = service;
         this.wm = (WindowManager) service.getSystemService(Context.WINDOW_SERVICE);
     }

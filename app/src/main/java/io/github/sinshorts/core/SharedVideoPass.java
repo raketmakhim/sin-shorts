@@ -6,7 +6,7 @@ import java.util.Set;
  * Vídeos que te mandan: se permite ese, y solo ese. Lógica pura, sin Android (se prueba en el PC);
  * el servicio le da los datos y la hora.
  */
-public final class SharedPass {
+public final class SharedVideoPass {
 
     private static final long ENTRY_WINDOW = 4000; // abrir desde otra app: hasta 4 s
     private static final long GRACE = 1200;        // primeros ms: los desplazamientos no cuentan

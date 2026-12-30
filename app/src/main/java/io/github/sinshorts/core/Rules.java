@@ -60,11 +60,11 @@ public final class Rules {
         }
 
         public String title() {
-            return L.t(titleEn, titleEs);
+            return Language.t(titleEn, titleEs);
         }
 
         public String subtitle() {
-            return L.t(subtitleEn, subtitleEs);
+            return Language.t(subtitleEn, subtitleEs);
         }
     }
 
@@ -149,7 +149,7 @@ public final class Rules {
 
     /** Comment block shown in an empty custom-rules box. Lines starting with # are ignored. */
     public static String customHelp() {
-        return L.t("# One rule per line:  package | type:value\n"
+        return Language.t("# One rule per line:  package | type:value\n"
                         + "# Types: id, idsel, text, textsel, url, app\n"
                         + "# Example:\n"
                         + "# com.google.android.youtube | id:reel_recycler\n",

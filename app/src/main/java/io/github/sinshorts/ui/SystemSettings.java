@@ -15,13 +15,13 @@ import android.provider.Settings;
 import java.util.Locale;
 
 /** Comprobaciones y accesos directos a los ajustes del sistema que necesita la app. */
-public final class Setup {
+public final class SystemSettings {
 
     public static final String KEY_ONBOARDING_DONE = "onboarding_done";
 
     public static final int UNKNOWN = -1, ALLOWED = 0, RESTRICTED = 1;
 
-    private Setup() {
+    private SystemSettings() {
     }
 
     public static ComponentName service(Context c) {
