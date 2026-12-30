@@ -3,6 +3,7 @@ package io.github.sinshorts;
 import io.github.sinshorts.core.BlockPolicy;
 import io.github.sinshorts.core.DiagnosticLog;
 import io.github.sinshorts.core.Language;
+import io.github.sinshorts.core.Nodes;
 import io.github.sinshorts.core.Pause;
 import io.github.sinshorts.core.Rules;
 import io.github.sinshorts.core.SharedVideoPass;
@@ -22,8 +23,9 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
+import static io.github.sinshorts.core.Nodes.*;
+
 import java.text.SimpleDateFormat;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
@@ -492,18 +494,9 @@ public class BlockerService extends AccessibilityService
         for (String id : new String[]{"row_thread_composer_edittext", "row_thread_composer_container"}) {
             if (visible(root, id) != null) return true;
         }
-        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
-        q.add(root);
-        int seen = 0;
-        while (!q.isEmpty() && seen < 400) {
-            AccessibilityNodeInfo n = q.poll();
-            seen++;
+        for (AccessibilityNodeInfo n : walk(root, 400)) {
             String id = n.getViewIdResourceName();
             if (id != null && n.isVisibleToUser() && (id.contains("thread_composer") || id.contains("direct_thread"))) return true;
-            for (int i = 0; i < n.getChildCount(); i++) {
-                AccessibilityNodeInfo c = n.getChild(i);
-                if (c != null) q.add(c);
-            }
         }
         return false;
     }
@@ -521,23 +514,6 @@ public class BlockerService extends AccessibilityService
 
     private static String fullId(String pkg, String value) {
         return value.contains(":id/") ? value : pkg + ":id/" + value;
-    }
-
-    /** Una pestaña suele marcar como seleccionado el propio nodo, su contenedor o un hijo. */
-    private static boolean isSelected(AccessibilityNodeInfo n) {
-        if (n.isSelected()) return true;
-        AccessibilityNodeInfo parent = n.getParent();
-        if (parent != null && parent.isSelected()) return true;
-        for (int i = 0; i < n.getChildCount(); i++) {
-            AccessibilityNodeInfo c = n.getChild(i);
-            if (c == null) continue;
-            if (c.isSelected()) return true;
-            for (int j = 0; j < c.getChildCount(); j++) {
-                AccessibilityNodeInfo g = c.getChild(j);
-                if (g != null && g.isSelected()) return true;
-            }
-        }
-        return false;
     }
 
     private void block(Rules.Rule rule) {
@@ -785,23 +761,15 @@ public class BlockerService extends AccessibilityService
             Rect hb = boundsOf(header);
             AccessibilityNodeInfo logo = findLogo(header);
             Rect lb = logo != null ? boundsOf(logo) : new Rect();
-            ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
-            q.add(header);
-            int seen = 0;
-            while (!q.isEmpty() && seen < 120) {
-                AccessibilityNodeInfo n = q.poll();
-                seen++;
+            Nodes.Walk walk = walk(header, 120);
+            for (AccessibilityNodeInfo n : walk) {
                 if (n != header && n.isClickable() && n.isVisibleToUser()) {
                     Rect b = boundsOf(n);
                     // botones pequeños de la cabecera (mensajes, notificaciones, crear), no el logo
                     if (b.width() < hb.width() * 0.3f && !Rect.intersects(b, lb)) {
                         out.add(b);
-                        continue;
+                        walk.skipChildren();
                     }
-                }
-                for (int i = 0; i < n.getChildCount(); i++) {
-                    AccessibilityNodeInfo ch = n.getChild(i);
-                    if (ch != null) q.add(ch);
                 }
             }
         }
@@ -924,24 +892,19 @@ public class BlockerService extends AccessibilityService
         if (root == null) return null;
         AccessibilityNodeInfo best = null;
         long bestArea = Long.MAX_VALUE;
-        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
-        q.add(root);
-        int seen = 0;
-        while (!q.isEmpty() && seen < 1500) {
-            AccessibilityNodeInfo n = q.poll();
-            seen++;
+        Nodes.Walk walk = walk(root, 1500);
+        for (AccessibilityNodeInfo n : walk) {
             Rect b = boundsOf(n);
-            if (!b.contains((int) x, (int) y)) continue; // ni este ni sus hijos
+            if (!b.contains((int) x, (int) y)) {
+                walk.skipChildren(); // ni este ni sus hijos
+                continue;
+            }
             if (n.isVisibleToUser() && (longClick ? n.isLongClickable() : n.isClickable())) {
                 long area = (long) b.width() * b.height();
                 if (area < bestArea) {
                     best = n;
                     bestArea = area;
                 }
-            }
-            for (int i = 0; i < n.getChildCount(); i++) {
-                AccessibilityNodeInfo c = n.getChild(i);
-                if (c != null) q.add(c);
             }
         }
         return best;
@@ -997,17 +960,8 @@ public class BlockerService extends AccessibilityService
     /** La lista horizontal de historias (la propia fila o un hijo desplazable). */
     private static AccessibilityNodeInfo horizontalList(AccessibilityNodeInfo tray) {
         if (tray.isScrollable()) return tray;
-        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
-        q.add(tray);
-        int seen = 0;
-        while (!q.isEmpty() && seen < 40) {
-            AccessibilityNodeInfo n = q.poll();
-            seen++;
+        for (AccessibilityNodeInfo n : walk(tray, 40)) {
             if (n != tray && n.isScrollable()) return n;
-            for (int i = 0; i < n.getChildCount(); i++) {
-                AccessibilityNodeInfo c = n.getChild(i);
-                if (c != null) q.add(c);
-            }
         }
         return null;
     }
@@ -1030,14 +984,16 @@ public class BlockerService extends AccessibilityService
         }
     }
 
-    private void tapAt(float x, float y, long d) {
+    /** Toque con un dedo virtual. */
+    private boolean tapAt(float x, float y, long d) {
         try {
             android.graphics.Path path = new android.graphics.Path();
             path.moveTo(x, y);
-            dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
+            return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
                     .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, d))
                     .build(), null, null);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -1111,30 +1067,6 @@ public class BlockerService extends AccessibilityService
         int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
         int status = id > 0 ? getResources().getDimensionPixelSize(id) : dp(24);
         return Math.max(win.top, status);
-    }
-
-    private AccessibilityNodeInfo visible(AccessibilityNodeInfo root, String id) {
-        List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByViewId(IG_ID + id);
-        if (nodes == null) return null;
-        for (AccessibilityNodeInfo n : nodes) {
-            if (n != null && n.isVisibleToUser()) return n;
-        }
-        return null;
-    }
-
-    private boolean selected(AccessibilityNodeInfo root, String id) {
-        List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByViewId(IG_ID + id);
-        if (nodes == null) return false;
-        for (AccessibilityNodeInfo n : nodes) {
-            if (n != null && n.isVisibleToUser() && isSelected(n)) return true;
-        }
-        return false;
-    }
-
-    private static Rect boundsOf(AccessibilityNodeInfo n) {
-        Rect r = new Rect();
-        n.getBoundsInScreen(r);
-        return r;
     }
 
     private int dp(int v) {
@@ -1250,7 +1182,7 @@ public class BlockerService extends AccessibilityService
                 } else if (m.taps == 0 && !m.logoRetried && now - m.started > LOGO_RETRY_AFTER) {
                     // El menú no llegó a abrirse: tocar el logo otra vez
                     m.logoRetried = true;
-                    tapAt(m.logo);
+                    if (!m.logo.isEmpty()) tapAt(m.logo.centerX(), m.logo.centerY(), 60);
                 }
 
                 if (now < m.deadline) {
@@ -1274,19 +1206,6 @@ public class BlockerService extends AccessibilityService
         return nodes.isEmpty() ? null : nodes.get(0);
     }
 
-    private boolean tapAt(Rect b) {
-        if (b == null || b.isEmpty() || android.os.Build.VERSION.SDK_INT < 24) return false;
-        try {
-            android.graphics.Path path = new android.graphics.Path();
-            path.moveTo(b.centerX(), b.centerY());
-            return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
-                    .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 60))
-                    .build(), null, null);
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     /**
      * El logo de la cabecera: primero lo que se describe como «Instagram» o tiene «logo»
      * en su ID; si no, el elemento más ancho que no sea la cabecera entera (el logotipo
@@ -1296,12 +1215,7 @@ public class BlockerService extends AccessibilityService
         Rect hb = boundsOf(header);
         AccessibilityNodeInfo byName = null, byId = null, widest = null;
         int widestW = 0;
-        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
-        q.add(header);
-        int seen = 0;
-        while (!q.isEmpty() && seen < 200) {
-            AccessibilityNodeInfo n = q.poll();
-            seen++;
+        for (AccessibilityNodeInfo n : walk(header, 200)) {
             if (n != header && n.isVisibleToUser()) {
                 CharSequence d = n.getContentDescription();
                 CharSequence t = n.getText();
@@ -1315,10 +1229,6 @@ public class BlockerService extends AccessibilityService
                     widest = n;
                     widestW = w;
                 }
-            }
-            for (int i = 0; i < n.getChildCount(); i++) {
-                AccessibilityNodeInfo c = n.getChild(i);
-                if (c != null) q.add(c);
             }
         }
         if (byName != null) return byName;
@@ -1391,28 +1301,7 @@ public class BlockerService extends AccessibilityService
     /** Toca un elemento como lo haría un dedo; si no se puede, usa la acción de accesibilidad. */
     private boolean tapNode(AccessibilityNodeInfo n) {
         Rect b = boundsOf(n);
-        if (!b.isEmpty() && android.os.Build.VERSION.SDK_INT >= 24) {
-            try {
-                android.graphics.Path path = new android.graphics.Path();
-                path.moveTo(b.centerX(), b.centerY());
-                android.accessibilityservice.GestureDescription g = new android.accessibilityservice.GestureDescription.Builder()
-                        .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 60))
-                        .build();
-                if (dispatchGesture(g, null, null)) return true;
-            } catch (Exception ignored) {
-            }
-        }
-        return click(n);
-    }
-
-    /** Pulsa el nodo o, si no es pulsable, el primer contenedor que lo sea. */
-    private static boolean click(AccessibilityNodeInfo n) {
-        AccessibilityNodeInfo cur = n;
-        for (int i = 0; i < 5 && cur != null; i++) {
-            if (cur.isClickable()) return cur.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-            cur = cur.getParent();
-        }
-        return false;
+        return (!b.isEmpty() && tapAt(b.centerX(), b.centerY(), 60)) || click(n);
     }
 
     // ------------------------------------------- registro para poder arreglar fallos
@@ -1435,19 +1324,11 @@ public class BlockerService extends AccessibilityService
 
     private static String describe(AccessibilityNodeInfo root, int max) {
         StringBuilder sb = new StringBuilder();
-        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
-        q.add(root);
         int n = 0;
-        while (!q.isEmpty() && n < max) {
-            AccessibilityNodeInfo x = q.poll();
-            if (x.isVisibleToUser()) {
-                sb.append("  ").append(nodeLine(x)).append('\n');
-                n++;
-            }
-            for (int i = 0; i < x.getChildCount(); i++) {
-                AccessibilityNodeInfo c = x.getChild(i);
-                if (c != null) q.add(c);
-            }
+        for (AccessibilityNodeInfo x : walk(root, Integer.MAX_VALUE)) {
+            if (!x.isVisibleToUser()) continue;
+            sb.append("  ").append(nodeLine(x)).append('\n');
+            if (++n >= max) break;
         }
         return sb.toString();
     }
@@ -1525,13 +1406,8 @@ public class BlockerService extends AccessibilityService
 
         Set<String> ids = new LinkedHashSet<String>();
         Set<String> selected = new LinkedHashSet<String>();
-        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<AccessibilityNodeInfo>();
-        queue.add(root);
-        int seen = 0;
         try {
-            while (!queue.isEmpty() && seen < DIAG_MAX_NODES) {
-                AccessibilityNodeInfo n = queue.poll();
-                seen++;
+            for (AccessibilityNodeInfo n : walk(root, DIAG_MAX_NODES)) {
                 String id = n.getViewIdResourceName();
                 String shortId = null;
                 if (id != null) {
@@ -1545,10 +1421,6 @@ public class BlockerService extends AccessibilityService
                     String label = d != null ? d.toString() : (t != null ? t.toString() : "");
                     if (label.length() > 40) label = label.substring(0, 40) + "…";
                     selected.add((shortId != null ? shortId : text(R.string.block_no_id)) + (label.length() > 0 ? "  «" + label + "»" : ""));
-                }
-                for (int i = 0; i < n.getChildCount(); i++) {
-                    AccessibilityNodeInfo c = n.getChild(i);
-                    if (c != null) queue.add(c);
                 }
             }
         } catch (Exception ignored) {

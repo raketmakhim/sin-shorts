@@ -85,7 +85,7 @@ app/src/main/
   java/io/github/sinshorts/
     BlockerService.java      servicio de accesibilidad: detecta y sale
     MainActivity.java        pantalla de ajustes
-    core/                    reglas, pausa, idioma (inglés / español), capturas de diagnóstico
+    core/                    reglas, pausa, idioma (inglés / español), capturas de diagnóstico, utilidades de pantalla
     overlay/                 cortina sobre el feed de Instagram, tapa de pestaña, avisos
     ui/                      guía de puesta en marcha, pantalla de pausa, componentes
   res/xml/accessibility_service.xml
