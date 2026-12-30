@@ -400,9 +400,9 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         }
         StringBuilder sb = new StringBuilder();
         for (DiagnosticLog.Entry e : list) {
-            String name = DiagnosticLog.FOLLOWING_DEBUG.equals(e.pkg)
+            String name = DiagnosticLog.FOLLOWING_DEBUG.equals(e.appPackage)
                     ? getString(R.string.main_sin_shorts_open_following)
-                    : FRIENDLY.containsKey(e.pkg) ? FRIENDLY.get(e.pkg) + " (" + e.pkg + ")" : e.pkg;
+                    : FRIENDLY.containsKey(e.appPackage) ? FRIENDLY.get(e.appPackage) + " (" + e.appPackage + ")" : e.appPackage;
             sb.append("━━ ").append(name).append('\n').append(e.text).append('\n');
         }
         diagOutput.setText(sb.toString().trim());

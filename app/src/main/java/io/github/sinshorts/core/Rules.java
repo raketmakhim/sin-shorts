@@ -9,20 +9,22 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Reglas de bloqueo.
+ * Blocking rules.
  *
- * Formato de cada línea:   paquete[,paquete2] | tipo:valor
+ * Format of each line:   package[,package2] | type:value
  *
- *   id:NOMBRE       hay en pantalla una vista visible con ese ID (p. ej. reel_recycler)
- *   idsel:NOMBRE    hay una vista con ese ID y está seleccionada (p. ej. una pestaña activa)
- *   text:TEXTO      hay una vista visible cuyo texto o descripción contiene TEXTO
- *   textsel:TEXTO   igual que text, pero la vista (o su contenedor) está seleccionada
- *   url:TEXTO       la barra de direcciones del navegador contiene TEXTO
- *   app             bloquea la app entera (te manda a la pantalla de inicio)
+ *   id:NAME         a visible view with that ID is on screen (e.g. reel_recycler)
+ *   idsel:NAME      a view with that ID is there and is selected (e.g. an active tab)
+ *   text:TEXT       a visible view's text or description contains TEXT
+ *   textsel:TEXT    same as text, but the view (or its container) is selected
+ *   url:TEXT        the browser's address bar contains TEXT
+ *   app             blocks the whole app (sends you to the home screen)
  *
- * Las líneas que empiezan por # son comentarios.
+ * Lines starting with # are comments.
  */
 public final class Rules {
 
@@ -37,7 +39,7 @@ public final class Rules {
     public static final String KEY_TOTAL = "total";
     /** How the day of the daily block count is saved. */
     public static final String COUNT_DAY_FORMAT = "yyyy-MM-dd";
-    /** Categorías especiales: no son reglas de «salir», sino cortinas sobre una zona de Instagram. */
+    /** Special categories: not "leave" rules, but covers over one area of Instagram. */
     public static final String KEY_IG_FOLLOWING = "cat_ig_following";
     public static final String KEY_IG_EXPLORE = "cat_ig_explore";
     /** Allow a single short video that someone sent you (from a chat or another app). */
@@ -46,19 +48,32 @@ public final class Rules {
 
     public static final int ID = 0, ID_SELECTED = 1, TEXT = 2, TEXT_SELECTED = 3, URL = 4, APP = 5;
 
+    private static final int NO_RULES = 0;
+
+    /** A rule line: "packages | app" or "packages | type:value". */
+    private static final Pattern RULE_LINE =
+            Pattern.compile("([^|]+)\\|\\s*(?:app|([a-z]+)\\s*:\\s*(.+))", Pattern.CASE_INSENSITIVE);
+
     /** A category the user can switch on or off. Texts in English and Spanish. */
     public static final class Category {
         public final String key;
         public final boolean defaultOn;
-        public final String[] rules;
-        private final int title, subtitle;
+        private final int rulesList, subtitle, title;
 
-        Category(String key, int title, int subtitle, boolean defaultOn, String... rules) {
+        Category(String key, int title, int subtitle, boolean defaultOn, int rulesList) {
             this.key = key;
             this.title = title;
             this.subtitle = subtitle;
             this.defaultOn = defaultOn;
-            this.rules = rules;
+            this.rulesList = rulesList;
+        }
+
+        /** The built-in rule lines, from res/values/rules.xml. */
+        public String[] rules(Context context) {
+            if (rulesList == NO_RULES) {
+                return new String[0];
+            }
+            return context.getResources().getStringArray(rulesList);
         }
 
         public String title(Context c) {
@@ -70,47 +85,23 @@ public final class Rules {
         }
     }
 
-    private static final String YT = "com.google.android.youtube";
-    private static final String IG = "com.instagram.android";
-    private static final String BROWSERS =
-            "com.android.chrome,com.chrome.beta,org.mozilla.firefox,com.brave.browser,com.microsoft.emmx,com.duckduckgo.mobile.android";
-
     public static final Category[] CATEGORIES = {
             new Category("cat_youtube", R.string.rules_youtube_title, R.string.rules_youtube_body,
-                    true,
-                    YT + " | id:reel_recycler",
-                    YT + " | id:reel_watch_player",
-                    YT + " | id:reel_progress_bar",
-                    YT + " | id:reel_watch_fragment_root",
-                    YT + " | id:shorts_player"),
+                    true, R.array.rules_youtube),
             new Category("cat_instagram", R.string.rules_instagram_title, R.string.rules_instagram_body,
-                    true,
-                    IG + " | idsel:clips_tab",
-                    IG + " | id:clips_viewer_view_pager",
-                    IG + " | id:clips_viewer"),
+                    true, R.array.rules_instagram),
             new Category(Rules.KEY_IG_FOLLOWING, R.string.rules_ig_following_title, R.string.rules_ig_following_body,
-                    false),
+                    false, NO_RULES),
             new Category(Rules.KEY_IG_EXPLORE, R.string.rules_ig_explore_title, R.string.rules_ig_explore_body,
-                    false),
+                    false, NO_RULES),
             new Category("cat_facebook", R.string.rules_facebook_title, R.string.rules_facebook_body,
-                    true,
-                    "com.facebook.katana | textsel:reels"),
+                    true, R.array.rules_facebook),
             new Category("cat_snapchat", R.string.rules_snapchat_title, R.string.rules_snapchat_body,
-                    true,
-                    "com.snapchat.android | textsel:spotlight",
-                    "com.snapchat.android | idsel:spotlight"),
+                    true, R.array.rules_snapchat),
             new Category("cat_browser", R.string.rules_browser_title, R.string.rules_browser_body,
-                    true,
-                    BROWSERS + " | url:youtube.com/shorts",
-                    BROWSERS + " | url:instagram.com/reels",
-                    BROWSERS + " | url:instagram.com/reel/",
-                    BROWSERS + " | url:facebook.com/reel",
-                    BROWSERS + " | url:tiktok.com"),
+                    true, R.array.rules_browser),
             new Category("cat_tiktok", R.string.rules_tiktok_title, R.string.rules_tiktok_body,
-                    false,
-                    "com.zhiliaoapp.musically | app",
-                    "com.ss.android.ugc.trill | app",
-                    "com.zhiliaoapp.musically.go | app"),
+                    false, R.array.rules_tiktok),
     };
 
     /** Comment block shown in an empty custom-rules box. Lines starting with # are ignored. */
@@ -118,11 +109,11 @@ public final class Rules {
         return c.getString(R.string.rules_custom_help);
     }
 
-    /** Una regla ya interpretada. */
+    /** A parsed rule. */
     public static final class Rule {
         public final Set<String> packages;
         public final int type;
-        public final String value;      // en minúsculas para text/url
+        public final String value;      // lower case for text/url
         public final String source;
 
         Rule(Set<String> packages, int type, String value, String source) {
@@ -136,64 +127,90 @@ public final class Rules {
     private Rules() {
     }
 
-    /** Lee las preferencias y devuelve todas las reglas activas. */
-    public static List<Rule> load(SharedPreferences p) {
-        List<Rule> out = new ArrayList<Rule>();
-        for (Category c : CATEGORIES) {
-            if (p.getBoolean(c.key, c.defaultOn)) {
-                for (String line : c.rules) {
-                    Rule r = parse(line);
-                    if (r != null) out.add(r);
-                }
+    /** Reads the settings and returns all the active rules. */
+    public static List<Rule> load(Context context, SharedPreferences prefs) {
+        List<Rule> activeRules = new ArrayList<Rule>();
+        for (Category category : CATEGORIES) {
+            boolean switchedOn = prefs.getBoolean(category.key, category.defaultOn);
+
+            if (switchedOn) {
+                addRules(activeRules, category.rules(context));
             }
         }
-        String custom = p.getString(KEY_CUSTOM, "");
-        for (String line : custom.split("\n")) {
-            Rule r = parse(line);
-            if (r != null) out.add(r);
-        }
-        return out;
+        String custom = prefs.getString(KEY_CUSTOM, "");
+        addRules(activeRules, custom.split("\n"));
+        return activeRules;
     }
 
-    /** Devuelve null si la línea está vacía, es un comentario o no es válida. */
-    public static Rule parse(String raw) {
-        if (raw == null) return null;
-        String line = raw.trim();
-        if (line.length() == 0 || line.startsWith("#")) return null;
-        int bar = line.indexOf('|');
-        if (bar <= 0) return null;
+    /** Adds the lines that are valid rules; empty lines and comments are left out. */
+    private static void addRules(List<Rule> rules, String[] lines) {
+        for (String line : lines) {
+            Rule rule = parse(line);
 
-        Set<String> pkgs = new HashSet<String>();
-        for (String s : line.substring(0, bar).split(",")) {
-            String t = s.trim();
-            if (t.length() > 0) pkgs.add(t);
+            if (rule != null) {
+                rules.add(rule);
+            }
         }
-        if (pkgs.isEmpty()) return null;
-
-        String spec = line.substring(bar + 1).trim();
-        if (spec.equalsIgnoreCase("app")) return new Rule(pkgs, APP, "", line);
-
-        int colon = spec.indexOf(':');
-        if (colon <= 0) return null;
-        String kind = spec.substring(0, colon).trim().toLowerCase(Locale.ROOT);
-        String value = spec.substring(colon + 1).trim();
-        if (value.length() == 0) return null;
-
-        int type;
-        if (kind.equals("id")) type = ID;
-        else if (kind.equals("idsel")) type = ID_SELECTED;
-        else if (kind.equals("text")) type = TEXT;
-        else if (kind.equals("textsel")) type = TEXT_SELECTED;
-        else if (kind.equals("url")) type = URL;
-        else return null;
-
-        if (type == TEXT || type == TEXT_SELECTED || type == URL) {
-            value = value.toLowerCase(Locale.ROOT);
-        }
-        return new Rule(pkgs, type, value, line);
     }
 
-    /** Cuenta las líneas del texto personalizado que no se pudieron entender. */
+    /** Returns null if the line is empty, a comment or not valid. */
+    public static Rule parse(String rawLine) {
+        String line = rawLine.trim();
+        Matcher parts = RULE_LINE.matcher(line);
+        boolean notARule = line.startsWith("#") || !parts.matches();
+
+        if (notARule) {
+            return null;
+        }
+        Set<String> packages = parsePackages(parts.group(1));
+
+        if (packages.isEmpty()) {
+            return null;
+        }
+        String typeName = parts.group(2);
+        boolean wholeApp = typeName == null;
+
+        if (wholeApp) {
+            return new Rule(packages, APP, "", line);
+        }
+        return buildRule(packages, typeName.toLowerCase(Locale.ROOT), parts.group(3), line);
+    }
+
+    /** The package names in a comma-separated list. */
+    private static Set<String> parsePackages(String list) {
+        Set<String> packages = new HashSet<String>();
+
+        for (String listedName : list.split(",")) {
+            String packageName = listedName.trim();
+
+            if (packageName.length() > 0) {
+                packages.add(packageName);
+            }
+        }
+        return packages;
+    }
+
+    /** The rule for a type name, or null if there's no such type. Text and URLs are matched in lower case. */
+    private static Rule buildRule(Set<String> packages, String typeName, String value, String source) {
+        String lowerCaseValue = value.toLowerCase(Locale.ROOT);
+
+        switch (typeName) {
+            case "id":
+                return new Rule(packages, ID, value, source);
+            case "idsel":
+                return new Rule(packages, ID_SELECTED, value, source);
+            case "text":
+                return new Rule(packages, TEXT, lowerCaseValue, source);
+            case "textsel":
+                return new Rule(packages, TEXT_SELECTED, lowerCaseValue, source);
+            case "url":
+                return new Rule(packages, URL, lowerCaseValue, source);
+            default:
+                return null;
+        }
+    }
+
+    /** Counts the lines of the custom text that could not be understood. */
     public static int countInvalid(String text) {
         int bad = 0;
         for (String line : text.split("\n")) {

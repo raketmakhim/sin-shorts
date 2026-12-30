@@ -3,79 +3,105 @@ package io.github.sinshorts.core;
 import java.util.Set;
 
 /**
- * Vídeos que te mandan: se permite ese, y solo ese. Lógica pura, sin Android (se prueba en el PC);
- * el servicio le da los datos y la hora.
+ * Videos people send you: that one is allowed, and only that one. Pure logic, no Android (tested on the PC);
+ * the service gives it the data and the time.
  */
 public final class SharedVideoPass {
 
-    private static final long ENTRY_WINDOW = 4000; // abrir desde otra app: hasta 4 s
-    private static final long GRACE = 1200;        // primeros ms: los desplazamientos no cuentan
+    private static final long ENTRY_WINDOW = 4000; // ms after arriving from another app that still count as opening it
+    private static final long GRACE = 1200;        // ms at the start when scrolls don't count
 
-    private String pkg;
-    private String url;
-    private long grantedAt;
+    private static final String INSTAGRAM = "com.instagram.android";
+    private static final String SYSTEM_UI = "com.android.systemui";
+    private static final String YOUTUBE = "com.google.android.youtube";
+
     private boolean revoked;
+    private long grantedAt;
+    private String allowedApp;
+    private String allowedUrl;
 
-    /** Paquetes que aparecen por encima sin que hayas cambiado de app. */
-    public static boolean isTransient(String pkg, String ownPkg) {
-        return pkg.equals(ownPkg) || pkg.equals("com.android.systemui")
-                || pkg.contains("inputmethod") || pkg.contains("keyboard");
+    /** Packages that appear on top without you having switched apps. */
+    public static boolean isTransient(String appPackage, String ownPackage) {
+        boolean isOwnApp = appPackage.equals(ownPackage);
+        boolean isSystemUi = appPackage.equals(SYSTEM_UI);
+        boolean isKeyboard = appPackage.contains("inputmethod") || appPackage.contains("keyboard");
+
+        return isOwnApp || isSystemUi || isKeyboard;
     }
 
-    /** ¿Acabas de llegar desde otra app (no desde el escritorio)? */
-    public static boolean openedFromOtherApp(String prevPkg, long msSinceEntry, Set<String> launchers, String ownPkg) {
-        return msSinceEntry < ENTRY_WINDOW && prevPkg.length() > 0
-                && !launchers.contains(prevPkg) && !isTransient(prevPkg, ownPkg);
+    /** Have you just arrived from another app (not from the home screen)? */
+    public static boolean openedFromOtherApp(String previousApp, long msSinceEntry, Set<String> launchers,
+            String ownPackage) {
+        boolean justArrived = msSinceEntry < ENTRY_WINDOW;
+        boolean cameFromAnApp = previousApp.length() > 0
+                && !launchers.contains(previousApp)
+                && !isTransient(previousApp, ownPackage);
+
+        return justArrived && cameFromAnApp;
     }
 
-    /** ¿Este desplazamiento es pasar al siguiente vídeo (y no, por ejemplo, abrir los comentarios)? */
-    public static boolean isNextVideoSwipe(String pkg, String viewId) {
-        if (pkg.equals("com.instagram.android")) return viewId != null && viewId.contains("clips");
-        if (pkg.equals("com.google.android.youtube")) return viewId != null && viewId.contains("reel");
-        return true; // TikTok y otras: cualquier deslizamiento es pasar al siguiente
+    /** Is this scroll moving on to the next video (and not, say, opening the comments)? */
+    public static boolean isNextVideoSwipe(String appPackage, String viewId) {
+        switch (appPackage) {
+            case INSTAGRAM:
+                return viewId != null && viewId.contains("clips");
+            case YOUTUBE:
+                return viewId != null && viewId.contains("reel");
+            default:
+                return true; // TikTok and others: any scroll moves on to the next one
+        }
     }
 
     /**
-     * Hay un vídeo corto en pantalla: ¿se deja ver? {@code url} solo en navegadores (si no, null).
-     * {@code invited}: vienes de un chat o de otra app.
+     * There is a short video on screen: may it be watched? {@code url} is only for browsers (otherwise null).
+     * {@code invited}: you come from a chat or another app.
      */
-    public boolean allows(String pkg, String url, boolean invited, long now) {
-        if (pkg.equals(this.pkg)) {
-            if (revoked) return false;
-            return this.url == null || this.url.equals(url);
+    public boolean allows(String appPackage, String url, boolean invited, long now) {
+        if (hasPermissionFor(appPackage)) {
+            boolean sameVideo = allowedUrl == null || allowedUrl.equals(url);
+            return !revoked && sameVideo;
         }
-        if (!invited) return false;
-        this.pkg = pkg;
-        this.url = url;
+        if (!invited) {
+            return false;
+        }
+        allowedApp = appPackage;
+        allowedUrl = url;
         grantedAt = now;
         revoked = false;
         return true;
     }
 
-    /** ¿Hay un permiso que un deslizamiento pueda gastar? (En navegadores manda la dirección.) */
-    public boolean revocableBySwipe(String pkg, long now) {
-        return pkg.equals(this.pkg) && url == null && !revoked && now - grantedAt > GRACE;
+    /** Is there a permission that a swipe can use up? (In browsers the address decides.) */
+    public boolean revocableBySwipe(String appPackage, long now) {
+        boolean canBeRevoked = hasPermissionFor(appPackage) && allowedUrl == null && !revoked;
+        boolean graceIsOver = now - grantedAt > GRACE;
+
+        return canBeRevoked && graceIsOver;
     }
 
-    public boolean isFor(String pkg) {
-        return pkg.equals(this.pkg);
+    public boolean hasPermissionFor(String appPackage) {
+        return appPackage.equals(allowedApp);
     }
 
     public void revoke() {
         revoked = true;
     }
 
-    /** Has pasado a otra app. */
-    public void onForeground(String pkg) {
-        if (!pkg.equals(this.pkg)) this.pkg = null;
+    /** You have moved to another app. */
+    public void onForeground(String appPackage) {
+        if (!hasPermissionFor(appPackage)) {
+            clear();
+        }
     }
 
-    /** En {@code pkg} ya no hay vídeo corto: el permiso no sirve para el próximo. */
-    public void onNoShortVideo(String pkg) {
-        if (pkg.equals(this.pkg)) this.pkg = null;
+    /** There is no short video in {@code appPackage} any more: the permission isn't valid for the next one. */
+    public void onNoShortVideo(String appPackage) {
+        if (hasPermissionFor(appPackage)) {
+            clear();
+        }
     }
 
     public void clear() {
-        pkg = null;
+        allowedApp = null;
     }
 }

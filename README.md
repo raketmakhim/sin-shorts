@@ -64,7 +64,7 @@ package[,package2] | type:value
 
 Example: `com.google.android.youtube | id:reel_recycler`
 
-The built-in rules live in `app/src/main/java/io/github/sinshorts/core/Rules.java`.
+The built-in rules live in `app/src/main/res/values/rules.xml`.
 
 ## Build
 

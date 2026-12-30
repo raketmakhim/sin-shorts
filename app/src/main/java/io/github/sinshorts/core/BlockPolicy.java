@@ -1,10 +1,10 @@
 package io.github.sinshorts.core;
 
-/** Qué hacer al detectar un vídeo corto: esperar, «Atrás» o ir al inicio. Lógica pura, sin Android. */
+/** What to do on spotting a short video: wait, "Back" or go to the home screen. Pure logic, no Android. */
 public final class BlockPolicy {
 
-    public static final long COOLDOWN = 700;        // ms mínimos entre dos "Atrás"
-    private static final long RETRY_WINDOW = 4000;  // ventana para contar reintentos
+    public static final long COOLDOWN = 700;        // minimum ms between two "Back" presses
+    private static final long RETRY_WINDOW = 4000;  // window for counting retries
     private static final int BACKS_BEFORE_HOME = 3;
 
     public enum Action { WAIT, BACK, HOME }
@@ -25,7 +25,7 @@ public final class BlockPolicy {
         return Action.HOME;
     }
 
-    /** Otra parte ya ha actuado (el aviso al deslizar): respetar la espera. */
+    /** Something else has already acted (the swipe warning): respect the cooldown. */
     public void acted(long now) {
         lastAction = now;
     }

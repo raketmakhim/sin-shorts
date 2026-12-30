@@ -9,23 +9,23 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** Capturas del modo diagnóstico, guardadas por app. */
+/** Diagnostic mode captures, saved per app. */
 public final class DiagnosticLog {
 
     public static final String PREFS = "sinshorts_diag";
     public static final String TIME_SUFFIX = "#time";
-    /** Último intento fallido del botón «Abrir Siguiendo». */
+    /** The last failed attempt of the "Open Following" button. */
     public static final String FOLLOWING_DEBUG = "Sin Shorts · fallo al abrir Siguiendo";
 
     /** Recent reasons why the Instagram home feed was left uncovered. */
     public static final String COVER_DEBUG = "Sin Shorts · home not covered";
 
     public static final class Entry {
-        public final String pkg, text;
+        public final String appPackage, text;
         public final long time;
 
-        Entry(String pkg, String text, long time) {
-            this.pkg = pkg;
+        Entry(String appPackage, String text, long time) {
+            this.appPackage = appPackage;
             this.text = text;
             this.time = time;
         }
@@ -34,25 +34,33 @@ public final class DiagnosticLog {
     private DiagnosticLog() {
     }
 
-    /** Las capturas más recientes primero. */
-    public static List<Entry> recent(Context c, int max) {
-        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    /** The most recent captures first. */
+    public static List<Entry> recent(Context context, int max) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         List<Entry> list = new ArrayList<Entry>();
-        for (Map.Entry<String, ?> e : p.getAll().entrySet()) {
-            String key = e.getKey();
-            if (key.endsWith(TIME_SUFFIX) || !(e.getValue() instanceof String)) continue;
-            list.add(new Entry(key, (String) e.getValue(), p.getLong(key + TIME_SUFFIX, 0)));
+        for (Map.Entry<String, ?> saved : prefs.getAll().entrySet()) {
+            Object value = saved.getValue();
+            boolean isCapture = value instanceof String;  // the time items are numbers
+
+            if (isCapture) {
+                long time = prefs.getLong(saved.getKey() + TIME_SUFFIX, 0);
+                list.add(new Entry(saved.getKey(), (String) value, time));
+            }
         }
         Collections.sort(list, new Comparator<Entry>() {
             @Override
-            public int compare(Entry a, Entry b) {
-                return Long.compare(b.time, a.time);
+            public int compare(Entry first, Entry second) {
+                return Long.compare(second.time, first.time);
             }
         });
-        return list.size() > max ? list.subList(0, max) : list;
+        
+        if (list.size() > max) {
+            return list.subList(0, max);
+        }
+        return list;
     }
 
-    public static void clear(Context c) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+    public static void clear(Context context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
     }
 }

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Built-in blocking rules, one list per category.
+
+    Format of each line:   package[,package2] | type:value
+
+      id:NAME         a visible view with that ID is on screen (e.g. reel_recycler)
+      idsel:NAME      a view with that ID is there and is selected (e.g. an active tab)
+      text:TEXT       a visible view's text or description contains TEXT
+      textsel:TEXT    same as text, but the view (or its container) is selected
+      url:TEXT        the browser's address bar contains TEXT
+      app             blocks the whole app (sends you to the home screen)
+
+    A new list also needs a Category entry in core/Rules.java.
+-->
+<resources>
+
+    <string-array name="rules_youtube" translatable="false">
+        <item>com.google.android.youtube | id:reel_recycler</item>
+        <item>com.google.android.youtube | id:reel_watch_player</item>
+        <item>com.google.android.youtube | id:reel_progress_bar</item>
+        <item>com.google.android.youtube | id:reel_watch_fragment_root</item>
+        <item>com.google.android.youtube | id:shorts_player</item>
+    </string-array>
+
+    <string-array name="rules_instagram" translatable="false">
+        <item>com.instagram.android | idsel:clips_tab</item>
+        <item>com.instagram.android | id:clips_viewer_view_pager</item>
+        <item>com.instagram.android | id:clips_viewer</item>
+    </string-array>
+
+    <string-array name="rules_facebook" translatable="false">
+        <item>com.facebook.katana | textsel:reels</item>
+    </string-array>
+
+    <string-array name="rules_snapchat" translatable="false">
+        <item>com.snapchat.android | textsel:spotlight</item>
+        <item>com.snapchat.android | idsel:spotlight</item>
+    </string-array>
+
+    <!-- Each line starts with the same list of browsers: a new browser goes on all of them -->
+    <string-array name="rules_browser" translatable="false">
+        <item>com.android.chrome,com.chrome.beta,org.mozilla.firefox,com.brave.browser,com.microsoft.emmx,com.duckduckgo.mobile.android | url:youtube.com/shorts</item>
+        <item>com.android.chrome,com.chrome.beta,org.mozilla.firefox,com.brave.browser,com.microsoft.emmx,com.duckduckgo.mobile.android | url:instagram.com/reels</item>
+        <item>com.android.chrome,com.chrome.beta,org.mozilla.firefox,com.brave.browser,com.microsoft.emmx,com.duckduckgo.mobile.android | url:instagram.com/reel/</item>
+        <item>com.android.chrome,com.chrome.beta,org.mozilla.firefox,com.brave.browser,com.microsoft.emmx,com.duckduckgo.mobile.android | url:facebook.com/reel</item>
+        <item>com.android.chrome,com.chrome.beta,org.mozilla.firefox,com.brave.browser,com.microsoft.emmx,com.duckduckgo.mobile.android | url:tiktok.com</item>
+    </string-array>
+
+    <string-array name="rules_tiktok" translatable="false">
+        <item>com.zhiliaoapp.musically | app</item>
+        <item>com.ss.android.ugc.trill | app</item>
+        <item>com.zhiliaoapp.musically.go | app</item>
+    </string-array>
+
+</resources>

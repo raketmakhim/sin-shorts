@@ -60,7 +60,7 @@ paquete[,paquete2] | tipo:valor
 
 Ejemplo: `com.google.android.youtube | id:reel_recycler`
 
-Las reglas incluidas están en `app/src/main/java/io/github/sinshorts/core/Rules.java`.
+Las reglas incluidas están en `app/src/main/res/values/rules.xml`.
 
 ## Compilar
 
