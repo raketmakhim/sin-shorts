@@ -23,14 +23,14 @@ public enum Language {
     }
 
     /** Reads the saved choice. Call it before building any screen. */
-    public static void init(Context c) {
-        String saved = c.getSharedPreferences(Rules.PREFS, Context.MODE_PRIVATE).getString(PREF_LANGUAGE, ENGLISH.code);
+    public static void init(Context context) {
+        String saved = context.getSharedPreferences(Rules.PREFS, Context.MODE_PRIVATE).getString(PREF_LANGUAGE, ENGLISH.code);
         current = SPANISH.code.equals(saved) ? SPANISH : ENGLISH;
     }
 
-    public static void set(Context c, Language language) {
+    public static void set(Context context, Language language) {
         current = language;
-        c.getSharedPreferences(Rules.PREFS, Context.MODE_PRIVATE).edit().putString(PREF_LANGUAGE, language.code).apply();
+        context.getSharedPreferences(Rules.PREFS, Context.MODE_PRIVATE).edit().putString(PREF_LANGUAGE, language.code).apply();
     }
 
     public static Language current() {
@@ -38,15 +38,15 @@ public enum Language {
     }
 
     /** A context whose getString() answers in the chosen language, whatever the phone's is. */
-    public static Context localize(Context c) {
-        init(c);
-        Configuration config = new Configuration(c.getResources().getConfiguration());
-        config.setLocale(new Locale(current.code));
-        return c.createConfigurationContext(config);
+    public static Context localize(Context context) {
+        init(context);
+        Configuration config = new Configuration(context.getResources().getConfiguration());
+        config.setLocale(Locale.forLanguageTag(current.code));
+        return context.createConfigurationContext(config);
     }
 
     /** For code outside the screens (service, overlays). */
-    public static String text(Context c, int id) {
-        return localize(c).getString(id);
+    public static String text(Context context, int id) {
+        return localize(context).getString(id);
     }
 }

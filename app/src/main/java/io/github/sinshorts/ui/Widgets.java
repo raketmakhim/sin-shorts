@@ -1,7 +1,6 @@
 package io.github.sinshorts.ui;
 
 import android.app.Activity;
-import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -14,6 +13,8 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import io.github.sinshorts.overlay.Overlays;
+
 /** Colores y piezas de interfaz compartidas por las pantallas de la app. */
 public final class Widgets {
 
@@ -23,8 +24,7 @@ public final class Widgets {
 
     public Widgets(Activity a) {
         this.a = a;
-        dark = (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
+        dark = Overlays.isDarkTheme(a);
         fg = dark ? 0xFFF2F2F2 : 0xFF1A1A1A;
         fgMuted = dark ? 0xFFA8A8A8 : 0xFF666666;
         cardBg = dark ? 0xFF1E1E1E : 0xFFF4F1EE;

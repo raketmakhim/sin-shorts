@@ -129,7 +129,7 @@ public class BlockerService extends AccessibilityService
     private void reload() {
         Language.init(this);
 
-        settings = Settings.load(prefs);
+        settings = Settings.load(this, prefs);
 
         if (instagram != null) {
             instagram.applySettings(settings.coverHomeFeed, settings.coverExplore, settings.hideReelsTab);

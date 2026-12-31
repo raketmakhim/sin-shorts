@@ -1,5 +1,6 @@
 package io.github.sinshorts.blocker;
 
+import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.ArrayList;
@@ -24,7 +25,7 @@ public final class Settings {
     public List<Rules.Rule> rules = new ArrayList<Rules.Rule>();
     public Set<String> watched = new HashSet<String>();
 
-    public static Settings load(SharedPreferences prefs) {
+    public static Settings load(Context context, SharedPreferences prefs) {
         Settings settings = new Settings();
         settings.allowSharedVideos = prefs.getBoolean(Rules.KEY_SHARED, true);
         settings.blockingEnabled = prefs.getBoolean(Rules.KEY_ENABLED, true);
@@ -36,7 +37,7 @@ public final class Settings {
         settings.pausedUntil = prefs.getLong(Pause.KEY_UNTIL, 0);
 
         // Build the rules and the list of apps to watch
-        settings.rules = Rules.load(prefs);
+        settings.rules = Rules.load(context, prefs);
         for (Rules.Rule rule : settings.rules) settings.watched.addAll(rule.packages);
 
         // The covers have no rules of their own, so Instagram must be added for them

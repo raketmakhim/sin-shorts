@@ -83,7 +83,7 @@ public final class SharedVideos {
         }
 
         // Is it allowed? (check "first time" before allows(), which remembers the video)
-        boolean firstTimeAllowed = !pass.isFor(screenApp);
+        boolean firstTimeAllowed = !pass.hasPermissionFor(screenApp);
 
         if (!pass.allows(screenApp, url, fromOtherApp || fromInstagramChat, now)) {
             return false;
