@@ -99,5 +99,6 @@ app/src/main/
 ## To do
 
 - Make Instagram’s covers move with the app when you swipe away from it, instead of coming off a moment later. This means attaching them to Instagram’s window, which needs Android 14 or newer.
+- Match the colour of the Reels tab cover to Instagram’s bottom bar by reading the colour from the screen, instead of using a fixed one. This means taking a screenshot, which needs Android 11 or newer; older phones would keep the fixed colour.
 
 MIT licence.

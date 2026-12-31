@@ -201,20 +201,20 @@ public final class HomeFeed {
     }
 
     /** Swiping sideways over the stories: move the row forward or back. */
-    public void onShieldSwipe(float x0, float y0, float dx) {
+    public void onShieldSwipe(float startX, float startY, float sidewaysDistance) {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) {
             return;
         }
         AccessibilityNodeInfo tray = visible(root, "reels_tray_container");
-        if (tray == null || !boundsOf(tray).contains((int) x0, (int) y0)) {  // on the header: nothing
+        if (tray == null || !boundsOf(tray).contains((int) startX, (int) startY)) {  // on the header: nothing
             return;
         }
         AccessibilityNodeInfo list = horizontalList(tray);
         if (list != null) {
             int scroll = AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
 
-            if (dx < 0) {  // swiped left
+            if (sidewaysDistance < 0) {  // swiped left
                 scroll = AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
             }
             list.performAction(scroll);

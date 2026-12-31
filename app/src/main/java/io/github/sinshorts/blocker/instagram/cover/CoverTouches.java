@@ -124,6 +124,48 @@ public final class CoverTouches implements FeedCover.Actions {
         return "";
     }
 
+    /** A button was pressed: remove the cover and repeat the touch (with the same duration) on Instagram. */
+    @Override
+    public void onHotspotUp(final float x, final float y, long heldMillis) {
+        controller.cancelSettling();
+        controller.feedCover.hide();
+        final long repeatMillis = Math.max(MIN_PRESS_TIME, Math.min(MAX_PRESS_TIME, heldMillis));
+        overlaysFrozenUntil = SystemClock.uptimeMillis() + repeatMillis + OVERLAY_FREEZE_MARGIN;
+        // Press the tab under the finger directly (the touch repeated with a
+        // virtual finger sometimes got lost and you had to tap twice)
+        boolean longPress = heldMillis >= LONG_PRESS_TIME;
+        AccessibilityNodeInfo node = ScreenHelpers.nodeAt(service, x, y, longPress);
+        int click = AccessibilityNodeInfo.ACTION_CLICK;
+
+        if (longPress) {
+            click = AccessibilityNodeInfo.ACTION_LONG_CLICK;
+        }
+        boolean done = node != null && node.performAction(click);
+        if (!done) {
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    tap(service, x, y, repeatMillis);
+                }
+            }, TAP_REPEAT_DELAY);
+        }
+        String id = null;
+
+        if (node != null) {
+            id = node.getViewIdResourceName();
+        }
+        if (id != null && id.endsWith(":id/search_tab")) {
+            // The magnifier: here we do want the Explore cover as soon as possible, no pause
+            controller.endPause();
+            overlaysFrozenUntil = 0;
+            controller.fastScans();
+            return;
+        }
+        // The cover doesn't come back until Instagram has changed screens
+        controller.keepHiddenFor(repeatMillis + TAP_COVER_PAUSE);
+        host.scanAfter(repeatMillis + TAP_SCAN_DELAY);
+    }
+
     /** You touched outside the cover: remove it that instant and check shortly after. */
     @Override
     public void onOutsideTouch() {
@@ -157,51 +199,19 @@ public final class CoverTouches implements FeedCover.Actions {
         }
     }
 
-    /** A button was pressed: remove the cover and repeat the touch (with the same duration) on Instagram. */
     @Override
-    public void onHotspotUp(final float x, final float y, long pressMs) {
-        controller.cancelSettling();
-        controller.feedCover.hide();
-        final long d = Math.max(MIN_PRESS_TIME, Math.min(MAX_PRESS_TIME, pressMs));
-        overlaysFrozenUntil = SystemClock.uptimeMillis() + d + OVERLAY_FREEZE_MARGIN;
-        // Press the tab under the finger directly (the touch repeated with a
-        // virtual finger sometimes got lost and you had to tap twice)
-        boolean longPress = pressMs >= LONG_PRESS_TIME;
-        AccessibilityNodeInfo node = ScreenHelpers.nodeAt(service, x, y, longPress);
-        int click = AccessibilityNodeInfo.ACTION_CLICK;
-
-        if (longPress) {
-            click = AccessibilityNodeInfo.ACTION_LONG_CLICK;
-        }
-        boolean done = node != null && node.performAction(click);
-        if (!done) {
-            handler.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    tap(service, x, y, d);
-                }
-            }, TAP_REPEAT_DELAY);
-        }
-        String id = null;
-
-        if (node != null) {
-            id = node.getViewIdResourceName();
-        }
-        if (id != null && id.endsWith(":id/search_tab")) {
-            // The magnifier: here we do want the Explore cover as soon as possible, no pause
-            controller.endPause();
-            overlaysFrozenUntil = 0;
-            controller.fastScans();
-            return;
-        }
-        // The cover doesn't come back until Instagram has changed screens
-        controller.keepHiddenFor(d + TAP_COVER_PAUSE);
-        host.scanAfter(d + TAP_SCAN_DELAY);
+    public void onShieldLongPress(float x, float y) {
+        controller.homeFeed.onShieldLongPress(x, y);
     }
 
-    /** The touch-blocking overlays stay as they are while a tap is being repeated. */
-    public boolean overlaysFrozen() {
-        return SystemClock.uptimeMillis() < overlaysFrozenUntil;
+    @Override
+    public void onShieldSwipe(float startX, float startY, float sidewaysDistance) {
+        controller.homeFeed.onShieldSwipe(startX, startY, sidewaysDistance);
+    }
+
+    @Override
+    public void onShieldTap(float x, float y) {
+        controller.homeFeed.onShieldTap(x, y);
     }
 
     @Override
@@ -214,18 +224,8 @@ public final class CoverTouches implements FeedCover.Actions {
         controller.explorePage.openSearch();
     }
 
-    @Override
-    public void onShieldTap(float x, float y) {
-        controller.homeFeed.onShieldTap(x, y);
-    }
-
-    @Override
-    public void onShieldLongPress(float x, float y) {
-        controller.homeFeed.onShieldLongPress(x, y);
-    }
-
-    @Override
-    public void onShieldSwipe(float x0, float y0, float dx) {
-        controller.homeFeed.onShieldSwipe(x0, y0, dx);
+    /** The touch-blocking overlays stay as they are while a tap is being repeated. */
+    public boolean overlaysFrozen() {
+        return SystemClock.uptimeMillis() < overlaysFrozenUntil;
     }
 }
